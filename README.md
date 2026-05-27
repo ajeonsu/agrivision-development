@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AgriVision
 
-## Getting Started
+Cloud-based data-driven transaction and descriptive analytics system for **palay trading operations**, aligned with the capstone requirements (Next.js, TypeScript, REST API, Supabase/PostgreSQL, Vercel).
 
-First, run the development server:
+## Modules
+
+- Authentication and role-based access (Super Admin, Staff, Business Management)
+- Procurement, drying schedules (overlap validation), drying transactions
+- Operational costs, batch tracking, workers, hauling, sales
+- Dashboard analytics, search/filter, monthly and annual reports
+
+## Setup
+
+1. Create a [Supabase](https://supabase.com) project.
+2. Run `supabase/schema.sql` in the SQL Editor.
+3. Copy `.env.example` to `.env.local` and fill in Supabase keys.
+4. Create the first user in Supabase Auth, then set `profiles.role` to `super_admin` (or sign up with metadata `role: super_admin` before the trigger runs).
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## REST API (requirements doc)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Method | Path |
+|--------|------|
+| POST | `/api/login` |
+| POST | `/api/logout` |
+| POST | `/api/register` |
+| GET/POST | `/api/procurement` |
+| GET/POST | `/api/drying` |
+| GET | `/api/reports/monthly?year=&month=` |
+| GET | `/api/reports/annual?year=` |
 
-## Learn More
+## Deploy
 
-To learn more about Next.js, take a look at the following resources:
+Deploy the `agrivision` folder to [Vercel](https://vercel.com) and add the same environment variables.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Source documents
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `AGRIVISION_Tailored_Requirements_Analysis.docx` — stack and functional requirements
+- `CAPSTONE1_ANGELES_VIOLA.pdf` — scope, SDLC, and acceptance test cases (TC-01–TC-12)
