@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  annualReport,
+  annualReportFromRows,
+  fetchYearRows,
   monthRange,
+  volumeByMonthFromRows,
 } from "@/lib/reports/aggregate";
-import { getDashboardData } from "@/lib/dashboard/data";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -210,11 +211,13 @@ export async function getAnalyticsPageData(
   supabase: SupabaseClient,
   year: number
 ): Promise<AnalyticsPayload> {
-  const [{ report, monthly_breakdown }, dash, seasonComparison] = await Promise.all([
-    annualReport(supabase, year),
-    getDashboardData(supabase, year),
+  const [rows, seasonComparison, resourceUtilization] = await Promise.all([
+    fetchYearRows(supabase, year),
     seasonRevenueByYears(supabase, year),
+    buildResourceUtilization(supabase, year, new Date().getMonth() + 1),
   ]);
+
+  const { report, monthly_breakdown } = annualReportFromRows(rows, year);
 
   const monthly = monthly_breakdown.map((m) => {
     const expenses = m.procurement_spend + m.costs;
@@ -235,7 +238,7 @@ export async function getAnalyticsPageData(
   const netIncome = report.net_estimate;
   const monthsWithRevenue = monthly.filter((m) => m.revenue > 0).length || 1;
 
-  const volumeByMonth = dash.volumeByMonth.map((v) => ({
+  const volumeByMonth = volumeByMonthFromRows(rows, year).map((v) => ({
     name: MONTHS[v.month - 1],
     bought: v.bought,
     dried: v.dried,
@@ -245,12 +248,6 @@ export async function getAnalyticsPageData(
   const forecast = buildForecastChart(
     monthly_breakdown.map((m) => ({ month: m.month, sales: m.sales })),
     year
-  );
-
-  const resourceUtilization = await buildResourceUtilization(
-    supabase,
-    year,
-    new Date().getMonth() + 1
   );
 
   const csvRows: string[][] = [

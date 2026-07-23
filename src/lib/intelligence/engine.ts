@@ -169,33 +169,46 @@ export async function getIntelligenceData(
     supabase
       .from("palay_batches")
       .select("id, batch_code, status, variety, created_at")
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .limit(40),
     supabase
       .from("procurement")
       .select(
         "batch_id, weight_kg, moisture_percent, price_per_kg, total_amount, procured_at"
-      ),
+      )
+      .order("procured_at", { ascending: false })
+      .limit(200),
     supabase
       .from("transactions")
       .select(
         "batch_id, weight_kg, moisture_before, moisture_after, drying_cost, transaction_date, drying_method"
       )
-      .eq("transaction_type", "drying"),
+      .eq("transaction_type", "drying")
+      .order("transaction_date", { ascending: false })
+      .limit(200),
     supabase
       .from("transactions")
       .select("batch_id, weight_kg, unit_price, sale_amount, transaction_date")
-      .eq("transaction_type", "sale"),
+      .eq("transaction_type", "sale")
+      .order("transaction_date", { ascending: false })
+      .limit(200),
     supabase
       .from("operational_costs")
-      .select("batch_id, amount, cost_date"),
+      .select("batch_id, amount, cost_date")
+      .order("cost_date", { ascending: false })
+      .limit(200),
     supabase
       .from("drying_schedules")
       .select(
         "id, batch_id, scheduled_date, status, drying_method, dryer_unit, time_slot_start, time_slot_end"
-      ),
+      )
+      .order("scheduled_date", { ascending: false })
+      .limit(150),
     supabase
       .from("haul_schedules")
-      .select("id, batch_id, scheduled_date, status, vehicle_unit"),
+      .select("id, batch_id, scheduled_date, status, vehicle_unit")
+      .order("scheduled_date", { ascending: false })
+      .limit(150),
   ]);
 
   const batchList = batches ?? [];

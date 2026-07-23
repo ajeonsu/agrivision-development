@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -14,6 +15,7 @@ import {
   Leaf,
   Users,
   Sparkles,
+  type LucideIcon,
 } from "lucide-react";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import type { UserRole } from "@/types/database";
@@ -30,6 +32,42 @@ const nav = [
   { href: "/analytics", label: "Analytics", icon: LineChart },
   { href: "/reports", label: "Reports", icon: FileBarChart },
 ];
+
+function NavPendingDot() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <span className="ml-auto h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
+  );
+}
+
+function NavItem({
+  href,
+  label,
+  icon: Icon,
+  active,
+}: {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      prefetch
+      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+        active
+          ? "bg-green-600 text-white shadow-md shadow-green-900/30"
+          : "text-slate-300 hover:bg-slate-800 hover:text-white"
+      }`}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="truncate">{label}</span>
+      <NavPendingDot />
+    </Link>
+  );
+}
 
 export function AppSidebar({
   role,
@@ -53,36 +91,26 @@ export function AppSidebar({
         </div>
       </div>
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {nav.map(({ href, label, icon: Icon }) => {
+        {nav.map(({ href, label, icon }) => {
           const active =
             pathname === href || pathname.startsWith(`${href}/`);
           return (
-            <Link
+            <NavItem
               key={href}
               href={href}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                active
-                  ? "bg-green-600 text-white shadow-md shadow-green-900/30"
-                  : "text-slate-300 hover:bg-slate-800 hover:text-white"
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {label}
-            </Link>
+              label={label}
+              icon={icon}
+              active={active}
+            />
           );
         })}
         {role === "super_admin" ? (
-          <Link
+          <NavItem
             href="/users"
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-              pathname === "/users"
-                ? "bg-green-600 text-white"
-                : "text-slate-300 hover:bg-slate-800"
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            User Management
-          </Link>
+            label="User Management"
+            icon={Users}
+            active={pathname === "/users"}
+          />
         ) : null}
       </nav>
       <div className="shrink-0 border-t border-slate-700/60 px-5 py-4">

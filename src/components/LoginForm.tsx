@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthFormShell } from "@/components/auth/AuthFormShell";
@@ -9,7 +9,6 @@ import { ROLE_PRESETS, type RoleTab } from "@/components/auth/role-presets";
 import { inputClass, labelClass, buttonPrimary } from "@/components/ui/classes";
 
 export function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") ?? "/dashboard";
 
@@ -43,8 +42,8 @@ export function LoginForm() {
       setError(body.error ?? "Login failed.");
       return;
     }
-    router.push(redirect);
-    router.refresh();
+    // Full navigation so auth cookies apply in one round-trip (faster on Vercel).
+    window.location.assign(redirect);
   }
 
   return (
