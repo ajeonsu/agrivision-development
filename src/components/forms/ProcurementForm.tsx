@@ -29,7 +29,7 @@ export function ProcurementForm() {
 
   return (
     <form onSubmit={onSubmit} className={`${cardClass} space-y-4`}>
-      <h2 className="text-sm font-semibold text-stone-800">Record procurement</h2>
+      <h2 className="text-sm font-semibold text-stone-800">Palay Buying</h2>
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <label className={labelClass}>Farmer name</label>

@@ -24,7 +24,7 @@ export function SaleForm() {
 
   return (
     <form onSubmit={onSubmit} className={`${cardClass} space-y-3`}>
-      <h2 className="text-sm font-semibold text-slate-900">Record sale</h2>
+      <h2 className="text-sm font-semibold text-slate-900">Palay Selling</h2>
       <div className="grid gap-3 md:grid-cols-2">
         <div>
           <label className={labelClass}>Buyer</label>
