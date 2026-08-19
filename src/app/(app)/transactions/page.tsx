@@ -1,141 +1,105 @@
 import { PageTitle } from "@/components/PageTitle";
-import { KpiCard, StatusBadge } from "@/components/KpiCard";
-import { ProcurementForm } from "@/components/forms/ProcurementForm";
-import { SaleForm } from "@/components/forms/SaleForm";
+import { ProcurementForm } from "@/components/forms/PalayBuyingForm";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/auth/session";
 import { canManageRecords } from "@/lib/auth/roles";
-import { peso } from "@/lib/format";
 import { cardClass } from "@/components/ui/classes";
-import { ArrowDownCircle, ArrowUpCircle, TrendingUp } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
+import type { Procurement } from "@/types/database";
 
-export default async function TransactionsPage() {
+export default async function ProcurementPage() {
   const session = await getSessionProfile();
   const supabase = await createClient();
   const canEdit = session && canManageRecords(session.profile.role);
 
-  const [{ data: procurement }, { data: sales }] = await Promise.all([
-    supabase.from("procurement").select("*").order("procured_at", { ascending: false }).limit(50),
-    supabase
-      .from("transactions")
-      .select("*")
-      .eq("transaction_type", "sale")
-      .order("transaction_date", { ascending: false })
-      .limit(50),
-  ]);
+  const { data: procurementData } = await supabase
+    .from("procurement")
+    .select("*")
+    .order("procured_at", { ascending: false })
+    .limit(50);
 
-  const totalBought = (procurement ?? []).reduce((a, r) => a + Number(r.total_amount), 0);
-  const totalSold = (sales ?? []).reduce((a, r) => a + Number(r.sale_amount ?? 0), 0);
-
-  type Row = {
-    id: string;
-    date: string;
-    type: "Buy" | "Sell";
-    party: string;
-    weight: number;
-    moisture: string;
-    price: number;
-    total: number;
-  };
-
-  const rows: Row[] = [
-    ...(procurement ?? []).map((r) => ({
-      id: r.id.slice(0, 8).toUpperCase(),
-      date: r.procured_at,
-      type: "Buy" as const,
-      party: r.farmer_name,
-      weight: Number(r.weight_kg),
-      moisture: r.moisture_percent != null ? `${r.moisture_percent}%` : "—",
-      price: Number(r.price_per_kg),
-      total: Number(r.total_amount),
-    })),
-    ...(sales ?? []).map((r) => ({
-      id: r.id.slice(0, 8).toUpperCase(),
-      date: r.transaction_date,
-      type: "Sell" as const,
-      party: r.buyer_name ?? "—",
-      weight: Number(r.weight_kg ?? 0),
-      moisture: "—",
-      price: Number(r.unit_price ?? 0),
-      total: Number(r.sale_amount ?? 0),
-    })),
-  ].sort((a, b) => b.date.localeCompare(a.date));
+  const procurementList: Procurement[] = procurementData ?? [];
 
   return (
-    <div>
+    <div className="space-y-8">
       <PageTitle
-        title="Transactions"
-        description="Record and manage all buying and selling transactions."
+        title="Palay Buying (Pagbili ng Palay)"
+        description="Record truck plate number, farmer details, bag counts, truckscale weight, moisture content, and buying prices."
         reportModule="procurement"
-        action={
-          canEdit ? (
-            <span className="text-sm text-slate-500">Use forms below to add records</span>
-          ) : null
-        }
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <KpiCard label="Total bought" value={peso(totalBought)} icon={ArrowDownCircle} iconBg="bg-blue-500" />
-        <KpiCard label="Total sold" value={peso(totalSold)} icon={ArrowUpCircle} iconBg="bg-green-500" />
-        <KpiCard
-          label="Net gain"
-          value={peso(totalSold - totalBought)}
-          icon={TrendingUp}
-          iconBg="bg-emerald-600"
-          trend={{ text: "Sales minus procurement", positive: totalSold >= totalBought }}
-        />
-      </div>
-      {canEdit ? (
-        <div className="mb-6 grid gap-4 lg:grid-cols-2">
-          <ProcurementForm />
-          <SaleForm />
+
+      {/* Input Form */}
+      {canEdit ? <ProcurementForm /> : null}
+
+      {/* PALAY BUYING TABLE */}
+      <div className={`${cardClass} space-y-4 border-emerald-300 bg-white p-6 shadow-md`}>
+        <div className="flex items-center justify-between border-b pb-3 border-emerald-100">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 font-bold">
+              <ShoppingBag className="h-6 w-6" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-900">Palay Buying Records (Talaan ng Pagbili)</h3>
+              <p className="text-sm text-slate-600">All recorded palay procurement transactions from farmers</p>
+            </div>
+          </div>
+          <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-800">
+            {procurementList.length} Record(s)
+          </span>
         </div>
-      ) : null}
-      <div className={`${cardClass} overflow-x-auto`}>
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-3 py-3">ID</th>
-              <th className="px-3 py-3">Date</th>
-              <th className="px-3 py-3">Type</th>
-              <th className="px-3 py-3">Farmer / buyer</th>
-              <th className="px-3 py-3">Weight (kg)</th>
-              <th className="px-3 py-3">Moisture</th>
-              <th className="px-3 py-3">Price/kg</th>
-              <th className="px-3 py-3">Total</th>
-              <th className="px-3 py-3">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={`${row.type}-${row.id}`} className="border-b border-slate-50">
-                <td className="px-3 py-3 font-mono text-xs">{row.id}</td>
-                <td className="px-3 py-3">{row.date}</td>
-                <td className="px-3 py-3">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      row.type === "Buy"
-                        ? "bg-blue-100 text-blue-800"
-                        : "bg-green-100 text-green-800"
-                    }`}
-                  >
-                    {row.type}
-                  </span>
-                </td>
-                <td className="px-3 py-3">{row.party}</td>
-                <td className="px-3 py-3">{row.weight.toLocaleString()}</td>
-                <td className="px-3 py-3">{row.moisture}</td>
-                <td className="px-3 py-3">{peso(row.price)}</td>
-                <td className="px-3 py-3 font-medium">{peso(row.total)}</td>
-                <td className="px-3 py-3">
-                  <StatusBadge status="completed" />
-                </td>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-left text-base">
+            <thead className="border-b bg-emerald-50 text-sm font-bold uppercase tracking-wider text-emerald-950">
+              <tr>
+                <th className="px-4 py-3.5">Truck Plate</th>
+                <th className="px-4 py-3.5">Date Procured</th>
+                <th className="px-4 py-3.5">Farmer Name</th>
+                <th className="px-4 py-3.5">Variety</th>
+                <th className="px-4 py-3.5 text-right">No. of Bags</th>
+                <th className="px-4 py-3.5 text-right">Weight (kg)</th>
+                <th className="px-4 py-3.5 text-center">MC (%)</th>
+                <th className="px-4 py-3.5 text-right">Price/kg</th>
+                <th className="px-4 py-3.5 text-right font-black">Total Amount</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-3 text-xs text-slate-500">
-          Showing {rows.length} transaction(s). Use Preview / Download report for PDF export.
-        </p>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-800">
+              {procurementList.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-500 font-medium">
+                    No Palay Buying transactions recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                procurementList.map((row) => (
+                  <tr key={row.id} className="hover:bg-slate-50/80 transition">
+                    <td className="px-4 py-4 font-mono font-bold text-slate-900 uppercase">
+                      {row.truck_plate ?? "—"}
+                    </td>
+                    <td className="px-4 py-4 font-semibold">{row.procured_at}</td>
+                    <td className="px-4 py-4 font-bold text-slate-900">{row.farmer_name}</td>
+                    <td className="px-4 py-4 text-sm font-medium text-slate-600">{row.variety}</td>
+                    <td className="px-4 py-4 text-right font-bold text-slate-900">
+                      {row.bags ? Number(row.bags).toLocaleString() : "—"}
+                    </td>
+                    <td className="px-4 py-4 text-right font-bold">
+                      {Number(row.weight_kg).toLocaleString()} kg
+                    </td>
+                    <td className="px-4 py-4 text-center font-bold text-amber-700">
+                      {row.moisture_percent != null ? `${row.moisture_percent}%` : "—"}
+                    </td>
+                    <td className="px-4 py-4 text-right font-semibold text-slate-700">
+                      ₱{Number(row.price_per_kg).toFixed(2)}
+                    </td>
+                    <td className="px-4 py-4 text-right font-black text-emerald-950 text-lg">
+                      ₱{Number(row.total_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

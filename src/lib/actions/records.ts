@@ -96,21 +96,87 @@ export async function createSale(formData: FormData): Promise<void> {
   const unit_price = Number(formData.get("unit_price"));
   if (!weight_kg || !unit_price) fail("Weight and price required.");
 
+  const bags = Number(formData.get("bags")) || null;
+  const truck_plate = String(formData.get("truck_plate") ?? "").trim() || null;
+  const buying_id = String(formData.get("buying_id") ?? "") || null;
   const sale_amount = weight_kg * unit_price;
+
+  const move_ng_tao = Number(formData.get("move_ng_tao")) || 0;
+  const drying_fee = Number(formData.get("drying_fee")) || 0;
+  const food_expense = Number(formData.get("food_expense")) || 0;
+  const trucking_expense = Number(formData.get("trucking_expense")) || 0;
+  const diesel_expense = Number(formData.get("diesel_expense")) || 0;
+  const driver_fee = Number(formData.get("driver_fee")) || 0;
+  const other_expenses = Number(formData.get("other_expenses")) || 0;
+
+  const total_expenses =
+    move_ng_tao +
+    drying_fee +
+    food_expense +
+    trucking_expense +
+    diesel_expense +
+    driver_fee +
+    other_expenses;
+
+  // Retrieve original buying cost if linked
+  let buying_cost = 0;
+  if (buying_id) {
+    const { data: b } = await supabase
+      .from("procurement")
+      .select("total_amount")
+      .eq("id", buying_id)
+      .single();
+    if (b) buying_cost = Number(b.total_amount) || 0;
+  }
+
+  const net_profit = sale_amount - (buying_cost + total_expenses);
+
+  const notesObj = {
+    move_ng_tao,
+    drying_fee,
+    food_expense,
+    trucking_expense,
+    diesel_expense,
+    driver_fee,
+    other_expenses,
+    total_expenses,
+    net_profit,
+    buying_cost,
+  };
+
   const { error } = await supabase.from("transactions").insert({
     transaction_type: "sale",
     buyer_name: String(formData.get("buyer_name")),
     buyer_contact: String(formData.get("buyer_contact") ?? "") || null,
+    truck_plate,
+    bags,
     weight_kg,
     unit_price,
     sale_amount,
     batch_id: String(formData.get("batch_id") ?? "") || null,
+    buying_id,
+    notes: JSON.stringify(notesObj),
     season: String(formData.get("season") ?? "") || null,
     transaction_date: String(formData.get("transaction_date") || new Date().toISOString().slice(0, 10)),
     created_by: userId,
   });
+
   if (error) fail(error.message);
+
+  // Mark linked buying batch as sold
+  if (buying_id) {
+    const { error: updateError } = await supabase
+      .from("procurement")
+      .update({ is_sold: true })
+      .eq("id", buying_id);
+
+    if (updateError) {
+      console.error("Failed to mark procurement as sold:", updateError.message);
+    }
+  }
+
   revalidatePath("/sales");
+  revalidatePath("/transactions");
   revalidatePath("/dashboard");
 }
 

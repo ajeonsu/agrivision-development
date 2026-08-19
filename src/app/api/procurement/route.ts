@@ -8,6 +8,8 @@ const procurementSchema = z.object({
   farmer_name: z.string().min(1),
   farmer_contact: z.string().optional(),
   agent_name: z.string().optional(),
+  truck_plate: z.string().optional(),
+  bags: z.coerce.number().optional(),
   variety: z.string().min(1),
   weight_kg: z.coerce.number().positive(),
   moisture_percent: z.coerce.number().min(0).max(100).optional(),
@@ -26,11 +28,15 @@ export async function GET(request: Request) {
   const to = searchParams.get("to");
   const q = searchParams.get("q");
 
+
+  const unsoldOnly = searchParams.get("unsold_only") === "true";
+
   let query = supabase
     .from("procurement")
     .select("*, palay_batches(batch_code)")
     .order("procured_at", { ascending: false });
 
+  if (unsoldOnly) query = query.eq("is_sold", false); // Filters out sold batches for Selling Form dropdown
   if (season) query = query.eq("season", season);
   if (from) query = query.gte("procured_at", from);
   if (to) query = query.lte("procured_at", to);
@@ -68,10 +74,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
+
   const { data, error } = await supabase
     .from("procurement")
     .insert({ ...parsed.data, created_by: user.id })
-    .select()
+    .select("*")
     .single();
 
   if (error) {

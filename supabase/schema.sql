@@ -145,6 +145,44 @@ create table public.haul_schedules (
   check (time_slot_end > time_slot_start)
 );
 
+-- 1. Add renter_name to drying_schedules
+ALTER TABLE IF EXISTS drying_schedules 
+ADD COLUMN IF NOT EXISTS renter_name TEXT;
+
+-- 2. Create drying_logs table (persists dryer loading/unloading)
+CREATE TABLE IF NOT EXISTS drying_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  dryer_name TEXT NOT NULL,
+  action_type TEXT NOT NULL CHECK (action_type IN ('loading', 'unloading')),
+  bags INTEGER NOT NULL DEFAULT 0,
+  weight_kg NUMERIC(10,2) NOT NULL DEFAULT 0,
+  moisture_percent NUMERIC(5,2),
+  log_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  notes TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 3. Create maintenance_logs table (persists resource/machine maintenance)
+CREATE TABLE IF NOT EXISTS maintenance_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  resource_name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  maintenance_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  description TEXT,
+  cost NUMERIC(10,2) DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Enable RLS (Row Level Security) and grant public policies if using custom session auth
+ALTER TABLE drying_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE maintenance_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow authenticated read/write on drying_logs" 
+  ON drying_logs FOR ALL USING (true);
+
+CREATE POLICY "Allow authenticated read/write on maintenance_logs" 
+  ON maintenance_logs FOR ALL USING (true);
+
 create index idx_procurement_date on public.procurement (procured_at);
 create index idx_procurement_season on public.procurement (season);
 create index idx_drying_schedules_date on public.drying_schedules (scheduled_date);

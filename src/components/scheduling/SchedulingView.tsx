@@ -10,6 +10,10 @@ import {
   Plus,
   X,
   Flame,
+  Calendar as CalendarIcon,
+  ListFilter,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { createServiceSchedule } from "@/lib/actions/records";
 import {
@@ -50,6 +54,7 @@ const summaryCards = [
 ];
 
 function formatDisplayTime(t: string) {
+  if (!t) return "";
   const [h, m] = t.split(":").map(Number);
   const am = h < 12;
   const hr = h % 12 || 12;
@@ -73,11 +78,18 @@ export function SchedulingView({
 }) {
   const router = useRouter();
   const [date, setDate] = useState(defaultDate);
+  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [serviceType, setServiceType] = useState<ScheduleCategory>("drying");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Calendar month state
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const d = new Date(defaultDate || new Date());
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
 
   const dayRows = useMemo(
     () => withActiveDryingBatches(rows, date, activeDryingBatches),
@@ -114,8 +126,38 @@ export function SchedulingView({
     router.refresh();
   }
 
+  // --- Calendar Grid Generation Logic ---
+  const calendarDays = useMemo(() => {
+    const year = currentMonth.getFullYear();
+    const month = currentMonth.getMonth();
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    const totalDays = new Date(year, month + 1, 0).getDate();
+
+    const days = [];
+    // Padding previous month days
+    for (let i = 0; i < firstDayIndex; i++) {
+      days.push(null);
+    }
+    // Current month days
+    for (let day = 1; day <= totalDays; day++) {
+      const formattedMonth = String(month + 1).padStart(2, "0");
+      const formattedDay = String(day).padStart(2, "0");
+      const dateStr = `${year}-${formattedMonth}-${formattedDay}`;
+
+      // Count tasks for this date
+      const dayTasks = rows.filter((r) => r.date === dateStr);
+      days.push({ day, dateStr, tasks: dayTasks });
+    }
+    return days;
+  }, [currentMonth, rows]);
+
+  const changeMonth = (offset: number) => {
+    setCurrentMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + offset, 1));
+  };
+
   return (
     <div>
+      {/* Header */}
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Service scheduling</h1>
@@ -124,6 +166,28 @@ export function SchedulingView({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {/* View Mode Toggle */}
+          <div className="flex items-center rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${viewMode === "list" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+            >
+              <ListFilter className="h-3.5 w-3.5" />
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("calendar")}
+              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${viewMode === "calendar" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+            >
+              <CalendarIcon className="h-3.5 w-3.5" />
+              Calendar
+            </button>
+          </div>
+
           <ReportToolbar module="drying_schedules" />
           {canEdit ? (
             <button type="button" onClick={() => setModalOpen(true)} className={buttonPrimary}>
@@ -134,6 +198,7 @@ export function SchedulingView({
         </div>
       </div>
 
+      {/* Summary Kpi Cards */}
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {summaryCards.map(({ key, label, icon: Icon, card }) => (
           <div key={key} className={`rounded-xl p-4 ${card}`}>
@@ -148,27 +213,24 @@ export function SchedulingView({
         ))}
       </div>
 
+      {/* DATE SELECTOR & CATEGORY FILTERS */}
       <div className={`${cardClass} mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
-        <div>
+        <div className="flex items-center gap-2">
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-800"
           />
-          {date !== today && rows.some((r) => r.date === date) ? (
-            <p className="mt-1 text-xs text-slate-500">
-              Showing {date}. Demo seed uses fixed dates too — try{" "}
-              <button
-                type="button"
-                className="font-medium text-green-700 underline"
-                onClick={() => setDate(today)}
-              >
-                today ({today})
-              </button>{" "}
-              after running <code className="text-xs">seed-scheduling-today.sql</code>.
-            </p>
-          ) : null}
+          {date !== today && (
+            <button
+              type="button"
+              className="text-xs font-semibold text-green-700 underline"
+              onClick={() => setDate(today)}
+            >
+              Reset to today
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
@@ -176,11 +238,8 @@ export function SchedulingView({
               key={f}
               type="button"
               onClick={() => setFilter(f)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium capitalize ${
-                filter === f
-                  ? "bg-green-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium capitalize ${filter === f ? "bg-green-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
             >
               {f}
             </button>
@@ -188,49 +247,137 @@ export function SchedulingView({
         </div>
       </div>
 
-      <div className="space-y-3">
-        {filtered.length === 0 ? (
-          <div className={`${cardClass} text-center text-sm text-slate-500`}>
-            No schedules for {date}. Change the date (e.g. 2026-02-12 or 2026-05-10) or run{" "}
-            <strong>supabase/seed-scheduling-today.sql</strong> in Supabase to add demo rows for
-            today, then refresh.
-          </div>
-        ) : (
-          filtered.map((row) => {
-            const style = categoryStyle[row.category];
-            const Icon = style.icon;
-            return (
-              <div
-                key={`${row.category}-${row.id}`}
-                className={`${cardClass} ${style.border} border-l-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}
+      {/* CALENDAR MONTH GRID VIEW */}
+      {viewMode === "calendar" ? (
+        <div className={`${cardClass} space-y-4`}>
+          <div className="flex items-center justify-between border-b pb-4">
+            <h2 className="text-lg font-bold text-slate-900">
+              {currentMonth.toLocaleString("default", { month: "long", year: "numeric" })}
+            </h2>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => changeMonth(-1)}
+                className="rounded-lg border p-1.5 text-slate-600 hover:bg-slate-100"
               >
-                <div className="flex gap-4">
-                  <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${style.bg}`}
-                  >
-                    <Icon className={`h-6 w-6 ${style.text}`} />
-                  </div>
-                  <div>
-                    <p className={`text-xs font-bold uppercase ${style.text}`}>
-                      {row.category} · {row.code}
-                      {row.fromActiveBatch ? " · ongoing batch" : ""}
-                    </p>
-                    <p className="font-semibold text-slate-900">{row.title}</p>
-                    <p className="text-sm text-slate-500">{row.details}</p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-2 sm:text-right">
-                  <p className="text-sm font-medium text-slate-700">
-                    {formatDisplayTime(row.timeStart)} – {formatDisplayTime(row.timeEnd)}
-                  </p>
-                  <StatusBadge status={row.status} />
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => changeMonth(1)}
+                className="rounded-lg border p-1.5 text-slate-600 hover:bg-slate-100"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
 
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold uppercase text-slate-400">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2">
+            {calendarDays.map((item, index) => {
+              if (!item) {
+                return <div key={`empty-${index}`} className="h-24 rounded-lg bg-slate-50/50" />;
+              }
+
+              const isSelected = item.dateStr === date;
+              const isToday = item.dateStr === today;
+
+              return (
+                <div
+                  key={item.dateStr}
+                  onClick={() => {
+                    setDate(item.dateStr);
+                    setViewMode("list"); // Auto switch to detailed list on selection
+                  }}
+                  className={`flex h-24 flex-col justify-between rounded-xl border p-2 cursor-pointer transition hover:border-green-500 ${isSelected
+                    ? "border-green-600 bg-green-50/40 ring-2 ring-green-600/20"
+                    : "border-slate-200 bg-white"
+                    }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`text-xs font-bold ${isToday ? "rounded-full bg-green-600 px-1.5 py-0.5 text-white" : "text-slate-700"
+                        }`}
+                    >
+                      {item.day}
+                    </span>
+                    {item.tasks.length > 0 && (
+                      <span className="rounded-full bg-slate-900 px-1.5 py-0.2 text-[10px] font-black text-white">
+                        {item.tasks.length}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Badges preview inside cell */}
+                  <div className="space-y-1 overflow-hidden">
+                    {item.tasks.slice(0, 2).map((t) => (
+                      <div
+                        key={t.id}
+                        className={`truncate rounded px-1 py-0.5 text-[10px] font-semibold ${categoryStyle[t.category].bg
+                          } ${categoryStyle[t.category].text}`}
+                      >
+                        {t.title}
+                      </div>
+                    ))}
+                    {item.tasks.length > 2 && (
+                      <div className="text-[9px] font-bold text-slate-400 text-center">
+                        +{item.tasks.length - 2} more
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+
+        <div className="space-y-3">
+          {filtered.length === 0 ? (
+            <div className={`${cardClass} text-center text-sm text-slate-500`}>
+              No schedules for {date}. Change the date or click <strong>Add Schedule</strong> to schedule dryer/haul passes.
+            </div>
+          ) : (
+            filtered.map((row) => {
+              const style = categoryStyle[row.category];
+              const Icon = style.icon;
+              return (
+                <div
+                  key={`${row.category}-${row.id}`}
+                  className={`${cardClass} ${style.border} border-l-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}
+                >
+                  <div className="flex gap-4">
+                    <div
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${style.bg}`}
+                    >
+                      <Icon className={`h-6 w-6 ${style.text}`} />
+                    </div>
+                    <div>
+                      <p className={`text-xs font-bold uppercase ${style.text}`}>
+                        {row.category} · {row.code}
+                        {row.fromActiveBatch ? " · ongoing batch" : ""}
+                      </p>
+                      <p className="font-semibold text-slate-900">{row.title}</p>
+                      <p className="text-sm text-slate-500">{row.details}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-2 sm:text-right">
+                    <p className="text-sm font-medium text-slate-700">
+                      {formatDisplayTime(row.timeStart)} – {formatDisplayTime(row.timeEnd)}
+                    </p>
+                    <StatusBadge status={row.status} />
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* CREATE MODAL */}
       {modalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
@@ -252,11 +399,10 @@ export function SchedulingView({
                       key={t.id}
                       type="button"
                       onClick={() => setServiceType(t.id)}
-                      className={`rounded-lg border px-2 py-2 text-xs font-semibold sm:text-sm ${
-                        serviceType === t.id
-                          ? "border-green-600 bg-green-50 text-green-800"
-                          : "border-slate-200 text-slate-600"
-                      }`}
+                      className={`rounded-lg border px-2 py-2 text-xs font-semibold sm:text-sm ${serviceType === t.id
+                        ? "border-green-600 bg-green-50 text-green-800"
+                        : "border-slate-200 text-slate-600"
+                        }`}
                     >
                       {t.label}
                     </button>
