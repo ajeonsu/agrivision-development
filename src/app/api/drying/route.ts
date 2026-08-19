@@ -32,9 +32,15 @@ const dryingTransactionSchema = z.object({
   notes: z.string().optional(),
 });
 
+const updateStatusSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(["scheduled", "in_progress", "completed", "cancelled"]),
+});
+
 const bodySchema = z.union([
   z.object({ kind: z.literal("schedule"), payload: scheduleSchema }),
   z.object({ kind: z.literal("transaction"), payload: dryingTransactionSchema }),
+  z.object({ kind: z.literal("update_status"), payload: updateStatusSchema }),
 ]);
 
 export async function GET(request: Request) {
@@ -45,6 +51,30 @@ export async function GET(request: Request) {
   const from = searchParams.get("from");
   const to = searchParams.get("to");
 
+  // Operational Monitoring view (Active Dryer Slots + Un-dried Procurement Batches)
+  if (kind === "monitoring") {
+    const [schedulesRes, buyingRes] = await Promise.all([
+      supabase
+        .from("drying_schedules")
+        .select("*, palay_batches(id, batch_code)")
+        .in("status", ["in_progress", "scheduled"])
+        .order("scheduled_date", { ascending: true }),
+      supabase
+        .from("transactions")
+        .select("id, batch_id, bags, moisture_before, notes, palay_batches(id, batch_code)")
+        .eq("transaction_type", "palay_buying")
+        .eq("status", "pending_drying"),
+    ]);
+
+    if (schedulesRes.error) {
+      return NextResponse.json({ error: schedulesRes.error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      activeSchedules: schedulesRes.data ?? [],
+      pendingBuyingTransactions: buyingRes.data ?? [],
+    });
+  }
   if (kind === "transaction") {
     let query = supabase
       .from("transactions")
@@ -98,6 +128,22 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+
+  // Update batch schedule status (e.g. mark IN_PROGRESS on load, COMPLETED on unload)
+  if (parsed.data.kind === "update_status") {
+    const { id, status } = parsed.data.payload;
+    const { data, error } = await supabase
+      .from("drying_schedules")
+      .update({ status })
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    return NextResponse.json({ data });
   }
 
   if (parsed.data.kind === "schedule") {

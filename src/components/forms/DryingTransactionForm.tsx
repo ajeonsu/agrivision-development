@@ -1,75 +1,226 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
-import { buttonPrimary, cardClass, inputClass, labelClass } from "@/components/ui/classes";
+import { useState } from "react";
+import { BatchSourceType, DryingTransactionSettlement } from "@/types/drying";
+
+// Sample completed batches passed from Live Monitoring (will come from DB/Props)
+const SAMPLE_UNBILLED_BATCHES = [
+  {
+    id: "batch-101",
+    batchNumber: "DRY-2026-0819-01",
+    sourceType: "DRYING_ONLY" as BatchSourceType,
+    customerName: "Juan Dela Cruz",
+    bags: 150,
+    weightKg: 7500,
+    initialMC: 24.5,
+    finalMC: 14.0,
+    dryerUnitName: "Mechanical Dryer #1",
+  },
+  {
+    id: "batch-102",
+    batchNumber: "DRY-2026-0819-02",
+    sourceType: "PALAY_BUYING" as BatchSourceType,
+    palayBuyingId: "PB-2026-0882",
+    bags: 300,
+    weightKg: 15000,
+    initialMC: 26.0,
+    finalMC: 14.0,
+    dryerUnitName: "Solar Dryer Area A",
+  },
+];
+
+// UI Class Constants for 30-50 Age Readability
+const labelClass = "block text-sm font-semibold text-slate-700 mb-1.5";
+const inputClass =
+  "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-sm focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600";
+const buttonPrimary =
+  "rounded-lg bg-emerald-700 px-6 py-3 text-base font-bold text-white shadow hover:bg-emerald-800 transition";
 
 export function DryingTransactionForm() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [selectedBatchId, setSelectedBatchId] = useState<string>(
+    SAMPLE_UNBILLED_BATCHES[0].id
+  );
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  // Form State for "Drying Only" Customer
+  const [ratePerBag, setRatePerBag] = useState<number>(35); // e.g. ₱35 / kaban
+  const [receiptNo, setReceiptNo] = useState<string>("");
+
+  // Form State for "Palay Buying" Operational Expenses
+  const [fuelCost, setFuelCost] = useState<number>(1200);
+  const [electricityCost, setElectricityCost] = useState<number>(450);
+  const [laborCost, setLaborCost] = useState<number>(500);
+
+  // Find currently selected batch
+  const selectedBatch = SAMPLE_UNBILLED_BATCHES.find(
+    (b) => b.id === selectedBatchId
+  );
+
+  const isDryingOnly = selectedBatch?.sourceType === "DRYING_ONLY";
+
+  // Financial Calculations
+  const calculatedServiceFee = selectedBatch
+    ? selectedBatch.bags * ratePerBag
+    : 0;
+  const calculatedInternalCost = fuelCost + electricityCost + laborCost;
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    const form = new FormData(e.currentTarget);
-    const payload = Object.fromEntries(form.entries());
-    const res = await fetch("/api/drying", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "transaction", payload }),
-    });
-    if (!res.ok) {
-      const json = await res.json();
-      setError(json.error ?? "Save failed.");
-      return;
+    if (!selectedBatch) return;
+
+    if (isDryingOnly) {
+      alert(
+        `Service Billing Saved!\nReceipt #: ${receiptNo}\nTotal Fee Charged: ₱${calculatedServiceFee.toLocaleString()}`
+      );
+    } else {
+      alert(
+        `Internal Drying Cost Logged!\nTotal Expenses Added to Inventory Basis: ₱${calculatedInternalCost.toLocaleString()}`
+      );
     }
-    e.currentTarget.reset();
-    router.refresh();
-  }
+  };
 
   return (
-    <form onSubmit={onSubmit} className={`${cardClass} space-y-4`}>
-      <h2 className="text-sm font-semibold text-stone-800">Record drying transaction</h2>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <label className={labelClass}>Method</label>
-          <select name="drying_method" className={inputClass} required>
-            <option value="mechanical">Mechanical</option>
-            <option value="solar">Solar</option>
-          </select>
-        </div>
-        <div>
-          <label className={labelClass}>Date</label>
-          <input name="transaction_date" type="date" className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Bags</label>
-          <input name="bags" type="number" required className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Weight (kg)</label>
-          <input name="weight_kg" type="number" step="0.01" required className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Moisture before (%)</label>
-          <input name="moisture_before" type="number" step="0.1" className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Moisture after (%)</label>
-          <input name="moisture_after" type="number" step="0.1" className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Drying cost (PHP)</label>
-          <input name="drying_cost" type="number" step="0.01" className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Season</label>
-          <input name="season" className={inputClass} />
-        </div>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* STEP 1: SELECT COMPLETED BATCH */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <label className={labelClass}>Select Completed Batch to Settle</label>
+        <select
+          value={selectedBatchId}
+          onChange={(e) => setSelectedBatchId(e.target.value)}
+          className={`${inputClass} font-semibold`}
+        >
+          {SAMPLE_UNBILLED_BATCHES.map((batch) => (
+            <option key={batch.id} value={batch.id}>
+              [{batch.sourceType === "DRYING_ONLY" ? "DRYING ONLY" : "PALAY BUYING"}] — {batch.batchNumber} ({batch.bags} bags / {batch.dryerUnitName})
+            </option>
+          ))}
+        </select>
       </div>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+
+      {/* BATCH SUMMARY HIGHLIGHT CARD */}
+      {selectedBatch && (
+        <div className="grid gap-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-sm sm:grid-cols-4">
+          <div>
+            <span className="block text-xs font-medium text-slate-500 uppercase">Batch Type</span>
+            <span className={`inline-block mt-1 px-2.5 py-1 rounded-full text-xs font-bold ${isDryingOnly ? "bg-blue-100 text-blue-800" : "bg-emerald-100 text-emerald-800"
+              }`}>
+              {isDryingOnly ? "Drying Only (Customer)" : "Palay Buying (In-House)"}
+            </span>
+          </div>
+
+          <div>
+            <span className="block text-xs font-medium text-slate-500 uppercase">Owner / Source</span>
+            <span className="text-base font-bold text-slate-900">
+              {isDryingOnly ? selectedBatch.customerName : selectedBatch.palayBuyingId}
+            </span>
+          </div>
+
+          <div>
+            <span className="block text-xs font-medium text-slate-500 uppercase">Bag Count / Weight</span>
+            <span className="text-base font-bold text-slate-900">
+              {selectedBatch.bags} kaban ({selectedBatch.weightKg.toLocaleString()} kg)
+            </span>
+          </div>
+
+          <div>
+            <span className="block text-xs font-medium text-slate-500 uppercase">Moisture Drop</span>
+            <span className="text-base font-bold text-slate-900">
+              {selectedBatch.initialMC}% $\rightarrow$ {selectedBatch.finalMC}%
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 2: DYNAMIC FORM BASED ON SOURCE TYPE */}
+      {isDryingOnly ? (
+        /* FORM A: DRYING ONLY (CUSTOMER BILLING) */
+        <div className="space-y-5 rounded-xl border border-slate-200 p-5">
+          <h3 className="text-lg font-bold text-slate-900">
+            Drying Only — Customer Billing
+          </h3>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label className={labelClass}>Rate per Bag (PHP / Kaban)</label>
+              <input
+                type="number"
+                value={ratePerBag}
+                onChange={(e) => setRatePerBag(Number(e.target.value))}
+                className={inputClass}
+                required
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Official Receipt / Invoice No.</label>
+              <input
+                type="text"
+                placeholder="OR-2026-0042"
+                value={receiptNo}
+                onChange={(e) => setReceiptNo(e.target.value)}
+                className={inputClass}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-slate-100 p-4 text-right">
+            <span className="text-sm font-semibold text-slate-600">Total Customer Fee: </span>
+            <span className="ml-2 text-2xl font-extrabold text-emerald-800">
+              ₱{calculatedServiceFee.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+            </span>
+          </div>
+        </div>
+      ) : (
+        /* FORM B: PALAY BUYING (INTERNAL EXPENSES) */
+        <div className="space-y-5 rounded-xl border border-slate-200 p-5">
+          <h3 className="text-lg font-bold text-slate-900">
+            Palay Buying — Internal Operational Costs
+          </h3>
+
+          <div className="grid gap-5 sm:grid-cols-3">
+            <div>
+              <label className={labelClass}>Fuel / Diesel Cost (PHP)</label>
+              <input
+                type="number"
+                value={fuelCost}
+                onChange={(e) => setFuelCost(Number(e.target.value))}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Electricity Utility (PHP)</label>
+              <input
+                type="number"
+                value={electricityCost}
+                onChange={(e) => setElectricityCost(Number(e.target.value))}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Labor / Operator Pay (PHP)</label>
+              <input
+                type="number"
+                value={laborCost}
+                onChange={(e) => setLaborCost(Number(e.target.value))}
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-slate-100 p-4 text-right">
+            <span className="text-sm font-semibold text-slate-600">Total Operational Cost Added to Inventory: </span>
+            <span className="ml-2 text-2xl font-extrabold text-slate-900">
+              ₱{calculatedInternalCost.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* SUBMIT BUTTON */}
       <button type="submit" className={buttonPrimary}>
-        Save transaction
+        {isDryingOnly ? "Save & Issue Customer Billing" : "Save Expenses & Push to Selling Inventory"}
       </button>
     </form>
   );

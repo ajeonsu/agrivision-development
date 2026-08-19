@@ -4,83 +4,90 @@ import { useState } from "react";
 import { DryerMonitoringView } from "@/components/drying/DryerMonitoringView";
 import { DryingScheduleForm } from "@/components/forms/DryingScheduleForm";
 import { DryingTransactionForm } from "@/components/forms/DryingTransactionForm";
-import { Flame, Calendar, Receipt } from "lucide-react";
 
-export default function DryingMainPage() {
+export default function DryingOperationsPage() {
     const [activeTab, setActiveTab] = useState<"monitoring" | "schedules" | "transactions">("monitoring");
 
     return (
-        <div className="space-y-6 p-4 sm:p-6">
+        <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
             {/* HEADER & TAB NAVIGATION */}
-            <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-center md:justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900">Drying Operations</h1>
-                    <p className="text-sm text-slate-500">
-                        Real-time dryer status, batch scheduling, and service transaction logging.
+                    <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                        Drying Operations
+                    </h1>
+                    <p className="mt-1 text-sm text-slate-600 sm:text-base">
+                        Real-time dryer monitoring, queue scheduling, and service/inventory settlement.
                     </p>
                 </div>
 
-                {/* Tab Selector */}
-                <div className="flex rounded-xl bg-slate-100 p-1 shadow-inner">
+                {/* HIGH LEGIBILITY TAB CONTROLS */}
+                <div className="flex rounded-xl bg-slate-100 p-1.5 shadow-inner">
                     <button
                         type="button"
                         onClick={() => setActiveTab("monitoring")}
-                        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm ${activeTab === "monitoring"
-                                ? "bg-white text-amber-900 shadow-sm"
+                        className={`rounded-lg px-4 py-2.5 text-sm font-bold transition sm:text-base ${activeTab === "monitoring"
+                                ? "bg-white text-emerald-800 shadow-md"
                                 : "text-slate-600 hover:text-slate-900"
                             }`}
                     >
-                        <Flame className="h-4 w-4 text-amber-600" />
-                        Live Monitoring
+                        Live Monitoring & Logs
                     </button>
 
                     <button
                         type="button"
                         onClick={() => setActiveTab("schedules")}
-                        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm ${activeTab === "schedules"
-                                ? "bg-white text-green-900 shadow-sm"
+                        className={`rounded-lg px-4 py-2.5 text-sm font-bold transition sm:text-base ${activeTab === "schedules"
+                                ? "bg-white text-emerald-800 shadow-md"
                                 : "text-slate-600 hover:text-slate-900"
                             }`}
                     >
-                        <Calendar className="h-4 w-4 text-green-600" />
-                        Schedules
+                        Schedules & Queue
                     </button>
 
                     <button
                         type="button"
                         onClick={() => setActiveTab("transactions")}
-                        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition sm:text-sm ${activeTab === "transactions"
-                                ? "bg-white text-blue-900 shadow-sm"
+                        className={`rounded-lg px-4 py-2.5 text-sm font-bold transition sm:text-base ${activeTab === "transactions"
+                                ? "bg-white text-emerald-800 shadow-md"
                                 : "text-slate-600 hover:text-slate-900"
                             }`}
                     >
-                        <Receipt className="h-4 w-4 text-blue-600" />
                         Transactions
                     </button>
                 </div>
             </div>
 
-            {/* TAB CONTENT PANELS */}
+            {/* ACTIVE TAB CONTENT DISPLAY */}
             <div>
-                {/* Tab 1: Live Dryer Monitoring & Moisture Calculator */}
-                {activeTab === "monitoring" && <DryerMonitoringView />}
+                {activeTab === "monitoring" && (
+                    <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h2 className="text-xl font-bold text-slate-900">Dryer Floor Monitoring</h2>
+                            <span className="text-sm text-slate-500 font-medium">Auto-updating status</span>
+                        </div>
+                        <DryerMonitoringView />
+                    </div>
+                )}
 
-                {/* Tab 2: Schedule Form */}
                 {activeTab === "schedules" && (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <h2 className="mb-4 text-lg font-bold text-slate-900">Schedule Drying Slot</h2>
+                    <div>
                         <DryingScheduleForm />
                     </div>
                 )}
 
-                {/* Tab 3: Transaction Form */}
                 {activeTab === "transactions" && (
                     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                        <h2 className="mb-4 text-lg font-bold text-slate-900">Drying Service Transaction</h2>
+                        <div className="mb-5 border-b border-slate-100 pb-3">
+                            <h2 className="text-xl font-bold text-slate-900">Drying Settlement & Expense Billing</h2>
+                            <p className="text-sm text-slate-600">
+                                Settle customer service bills for <span className="font-semibold text-blue-800">Drying Only</span> or allocate operational costs for <span className="font-semibold text-emerald-800">Palay Buying</span> inventory.
+                            </p>
+                        </div>
                         <DryingTransactionForm />
                     </div>
                 )}
             </div>
         </div>
     );
-}   
+}

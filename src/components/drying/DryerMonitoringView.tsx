@@ -1,408 +1,367 @@
 "use client";
 
-import { useState } from "react";
-import { DRYER_UNITS, calculateDryingTimeEstimate } from "@/lib/operations/trucksAndMoisture";
-import { buttonPrimary, cardClass, inputClass, labelClass } from "@/components/ui/classes";
-import { Flame, Sun, Clock, User, Truck, Droplets, CheckCircle, AlertCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { BatchSourceType } from "@/types/drying";
 
-export type DryerLog = {
-  id: string;
-  dryerUnit: string;
-  method: "mechanical" | "solar";
-  ownerName: string;
-  truckPlate: string;
-  timeStart: string;
-  timeEnd: string;
-  moistureBefore: number;
-  moistureAfter?: number;
-  bagsCount?: number;
-  status: "loading" | "in_progress" | "unloading" | "completed";
+const labelClass = "block text-sm font-semibold text-slate-700 mb-1.5";
+const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600";
+const buttonPrimary = "rounded-lg bg-emerald-700 px-5 py-2.5 text-base font-bold text-white shadow hover:bg-emerald-800 transition";
+
+// 1. UTILITY FUNCTIONS FOR FORMATTING
+const formatUnitName = (nameOrId: string) => {
+  if (!nameOrId) return "Dryer Unit";
+  if (nameOrId.includes("Mechanical") || nameOrId.includes("Solar")) return nameOrId;
+  if (nameOrId === "dryer-1" || nameOrId === "d1") return "Mechanical Dryer #1";
+  if (nameOrId === "dryer-2" || nameOrId === "d2") return "Mechanical Dryer #2";
+  if (nameOrId === "solar-a" || nameOrId === "d3") return "Solar Drying Area A";
+  if (nameOrId === "solar-b" || nameOrId === "d4") return "Solar Drying Area B";
+  return nameOrId.replace("-", " ").toUpperCase();
+};
+
+const extractOwnerFromNotes = (notesStr?: string) => {
+  if (!notesStr) return "N/A";
+  const parts = notesStr.split("·");
+  return parts.length > 1 ? parts[parts.length - 1].trim() : notesStr;
 };
 
 export function DryerMonitoringView() {
-  const [activeUnit, setActiveUnit] = useState<string>("Mechanical Dryer #1");
-  const [ownerName, setOwnerName] = useState<string>("");
-  const [truckPlate, setTruckPlate] = useState<string>("");
-  const [timeStart, setTimeStart] = useState<string>("07:00");
-  const [timeEnd, setTimeEnd] = useState<string>("17:00");
-  const [moistureBefore, setMoistureBefore] = useState<string>("24.0");
-  const [moistureAfter, setMoistureAfter] = useState<string>("14.0");
-  const [bagsCount, setBagsCount] = useState<string>("150");
+  const [dryers, setDryers] = useState<any[]>([]);
+  const [buyingBatches, setBuyingBatches] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const [logs, setLogs] = useState<DryerLog[]>([
-    {
-      id: "log-1",
-      dryerUnit: "Mechanical Dryer #1",
-      method: "mechanical",
-      ownerName: "Mang Pedro Santos",
-      truckPlate: "ABC-1234",
-      timeStart: "06:00",
-      timeEnd: "16:00",
-      moistureBefore: 25.5,
-      moistureAfter: 14.0,
-      bagsCount: 150,
-      status: "in_progress",
-    },
-    {
-      id: "log-2",
-      dryerUnit: "Mechanical Dryer #2",
-      method: "mechanical",
-      ownerName: "Aling Rosa Garcia",
-      truckPlate: "RST-5678",
-      timeStart: "08:30",
-      timeEnd: "17:30",
-      moistureBefore: 23.0,
-      moistureAfter: 14.2,
-      bagsCount: 140,
-      status: "in_progress",
-    },
-    {
-      id: "log-3",
-      dryerUnit: "Solar Dryer A (5,000 bags)",
-      method: "solar",
-      ownerName: "Cooperative Batch A",
-      truckPlate: "XYZ-9999",
-      timeStart: "07:00",
-      timeEnd: "17:00",
-      moistureBefore: 22.0,
-      moistureAfter: 14.5,
-      bagsCount: 500,
-      status: "in_progress",
-    },
-  ]);
+  const [activeModal, setActiveModal] = useState<"LOAD" | "UNLOAD" | null>(null);
+  const [selectedDryerId, setSelectedDryerId] = useState<string | null>(null);
 
-  const numMCBefore = Number(moistureBefore) || 24;
-  const numMCAfter = Number(moistureAfter) || 14;
-  const isMechanical = activeUnit.startsWith("Mechanical");
-  const method = isMechanical ? "mechanical" : "solar";
+  // Form States
+  const [sourceType, setSourceType] = useState<BatchSourceType>("DRYING_ONLY");
+  const [customerOrRef, setCustomerOrRef] = useState("");
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [bags, setBags] = useState(150);
+  const [initialMC, setInitialMC] = useState(24.0);
+  const [loadingTime, setLoadingTime] = useState("09:00");
 
-  const estimate = calculateDryingTimeEstimate(numMCBefore, 14.0, method);
+  // Unload States
+  const [finalMC, setFinalMC] = useState(14.0);
+  const [unloadingTime, setUnloadingTime] = useState("17:00");
 
-  function handleLogSubmit(e: React.FormEvent) {
+  // FETCH LIVE DATA FROM API
+  const fetchOperationalData = async () => {
+    try {
+      setIsLoading(true);
+      const res = await fetch("/api/drying?kind=monitoring");
+      const json = await res.json();
+
+      if (res.ok) {
+        setDryers(json.activeSchedules || []);
+        setBuyingBatches(json.pendingBuyingTransactions || []);
+      } else {
+        console.error("Fetch Error:", json.error);
+      }
+    } catch (err) {
+      console.error("Failed to load monitoring data:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOperationalData();
+  }, []);
+
+  const selectedDryer = dryers.find((d) => d.id === selectedDryerId);
+
+  // HANDLE CONFIRM LOAD
+  const handleConfirmLoad = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newLog: DryerLog = {
-      id: `log-${Date.now()}`,
-      dryerUnit: activeUnit,
-      method,
-      ownerName: ownerName || "Unknown Owner",
-      truckPlate: truckPlate || "NO-PLATE",
-      timeStart,
-      timeEnd,
-      moistureBefore: numMCBefore,
-      moistureAfter: numMCAfter,
-      bagsCount: Number(bagsCount) || 0,
-      status: "in_progress",
+    const today = new Date().toISOString().split("T")[0];
+
+    const payload = {
+      kind: "schedule",
+      payload: {
+        batch_id: selectedBatchId || null,
+        scheduled_date: today,
+        time_slot_start: loadingTime,
+        time_slot_end: "17:00",
+        drying_method: selectedDryer?.drying_method || "mechanical",
+        dryer_unit: selectedDryerId || "default",
+        status: "in_progress",
+        notes: `Owner/Ref: ${customerOrRef} | Bags: ${bags} | Initial MC: ${initialMC}%`,
+      },
     };
-    setLogs([newLog, ...logs]);
-    setOwnerName("");
-    setTruckPlate("");
+
+    try {
+      const res = await fetch("/api/drying", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await res.json();
+
+      if (!res.ok) {
+        alert(`Error saving to database: ${result.error?.message || JSON.stringify(result.error)}`);
+        return;
+      }
+
+      alert("Successfully loaded batch to dryer!");
+      setActiveModal(null);
+      fetchOperationalData();
+    } catch (err) {
+      console.error("Save error:", err);
+      alert("Network error: Could not reach server.");
+    }
+  };
+
+  // HANDLE CONFIRM UNLOAD
+  const handleConfirmUnload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDryerId) return;
+
+    try {
+      const resStatus = await fetch("/api/drying", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "update_status",
+          payload: { id: selectedDryerId, status: "completed" },
+        }),
+      });
+
+      const resTx = await fetch("/api/drying", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "transaction",
+          payload: {
+            batch_id: selectedDryer?.batch_id || null,
+            transaction_type: "drying",
+            drying_method: selectedDryer?.drying_method || "mechanical",
+            bags: Number(bags),
+            weight_kg: Number(bags) * 50,
+            moisture_before: Number(initialMC),
+            moisture_after: Number(finalMC),
+            notes: `Unloaded at ${unloadingTime}`,
+          },
+        }),
+      });
+
+      if (resStatus.ok && resTx.ok) {
+        alert(`Batch Unloaded successfully at ${finalMC}% MC!`);
+        setActiveModal(null);
+        fetchOperationalData();
+      } else {
+        const err = await resTx.json();
+        alert(`Failed to save unload: ${err.error?.message || JSON.stringify(err.error)}`);
+      }
+    } catch (err) {
+      console.error("Unload error:", err);
+    }
+  };
+
+  if (isLoading) {
+    return <div className="p-8 text-center text-slate-500 font-bold">Loading dryer status from Supabase...</div>;
   }
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-4 border-slate-200">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Dryer Monitoring & Moisture Analysis</h2>
-          <p className="text-base text-slate-600">
-            Real-time manual logs for Mechanical Dryers (#1–#4) & Solar Dryers (A & B) with estimated drying hours.
-          </p>
-        </div>
-      </div>
-
-      {/* DRYER UNITS LIVE STATUS GRID */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {DRYER_UNITS.mechanical.map((unit) => {
-          const activeLog = logs.find((l) => l.dryerUnit === unit && l.status === "in_progress");
-          const activeEst = activeLog
-            ? calculateDryingTimeEstimate(activeLog.moistureBefore, 14.0, "mechanical")
-            : null;
+    <div className="space-y-6">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {dryers.map((dryer) => {
+          const isVacant = dryer.status === "scheduled" || !dryer.status;
+          const displayName = formatUnitName(dryer.dryer_unit || dryer.id);
+          const ownerName = dryer.palay_batches?.supplier_name || extractOwnerFromNotes(dryer.notes);
 
           return (
             <div
-              key={unit}
-              onClick={() => setActiveUnit(unit)}
-              className={`cursor-pointer rounded-2xl border p-5 transition shadow-sm ${
-                activeUnit === unit
-                  ? "border-amber-500 bg-amber-500/10 ring-2 ring-amber-500/30"
-                  : "border-slate-200 bg-white hover:border-amber-300 hover:bg-amber-50/30"
-              }`}
+              key={dryer.id}
+              className={`flex flex-col justify-between rounded-2xl border p-5 shadow-sm transition ${isVacant ? "border-slate-200 bg-white" : "border-emerald-300 bg-emerald-50/40"
+                }`}
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5 font-bold text-lg text-slate-900">
-                  <Flame className="h-6 w-6 text-amber-600" />
-                  <span>{unit}</span>
+              <div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <span className="text-base font-bold text-slate-900">{displayName}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-bold ${isVacant ? "bg-slate-100 text-slate-600" : "bg-emerald-100 text-emerald-800"
+                      }`}
+                  >
+                    {isVacant ? "VACANT" : "IN USE"}
+                  </span>
                 </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-black uppercase ${
-                    activeLog ? "bg-amber-100 text-amber-900 border border-amber-300" : "bg-emerald-100 text-emerald-800"
-                  }`}
-                >
-                  {activeLog ? "IN USE (NAGPAPATUYO)" : "AVAILABLE (VACANT)"}
-                </span>
+
+                {!isVacant ? (
+                  <div className="mt-4 space-y-2 text-sm text-slate-700">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Batch Code:</span>
+                      <span className="font-bold text-slate-900">
+                        {dryer.palay_batches?.batch_code || dryer.notes?.split("·")[0]?.replace("Notes:", "").trim() || "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Supplier/Owner:</span>
+                      <span className="font-semibold text-slate-900">{ownerName}</span>
+                    </div>
+                    {dryer.notes && (
+                      <div className="mt-2 rounded-lg bg-slate-100/70 p-2 text-xs text-slate-600">
+                        <span className="font-semibold text-slate-700">Notes: </span>
+                        {dryer.notes}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="my-8 text-center text-sm font-medium text-slate-400">
+                    Unit is available for immediate load
+                  </div>
+                )}
               </div>
 
-              {activeLog ? (
-                <div className="mt-4 space-y-2 border-t border-amber-200 pt-3 text-sm text-slate-700">
-                  <div className="flex items-center justify-between font-semibold">
-                    <span className="text-slate-500">Owner:</span>
-                    <span className="font-bold text-slate-900">{activeLog.ownerName}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Truck Plate:</span>
-                    <span className="font-mono font-bold text-slate-800 uppercase">{activeLog.truckPlate}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">MC Before → Target:</span>
-                    <span className="font-bold text-amber-900">{activeLog.moistureBefore}% → 14.0%</span>
-                  </div>
-                  <div className="flex items-center justify-between font-bold text-amber-900">
-                    <span className="flex items-center gap-1 text-xs">
-                      <Clock className="h-4 w-4 text-amber-600" /> Est. Drying Time:
-                    </span>
-                    <span>{activeEst?.formattedText}</span>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-4 text-sm text-slate-500 italic">Click to select and log loading/unloading</p>
-              )}
-            </div>
-          );
-        })}
-
-        {/* SOLAR DRYERS */}
-        {DRYER_UNITS.solar.map((unit) => {
-          const activeLog = logs.find((l) => l.dryerUnit === unit && l.status === "in_progress");
-          const activeEst = activeLog
-            ? calculateDryingTimeEstimate(activeLog.moistureBefore, 14.0, "solar")
-            : null;
-
-          return (
-            <div
-              key={unit}
-              onClick={() => setActiveUnit(unit)}
-              className={`cursor-pointer rounded-2xl border p-5 transition shadow-sm ${
-                activeUnit === unit
-                  ? "border-sky-500 bg-sky-500/10 ring-2 ring-sky-500/30"
-                  : "border-slate-200 bg-white hover:border-sky-300 hover:bg-sky-50/30"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5 font-bold text-lg text-slate-900">
-                  <Sun className="h-6 w-6 text-sky-600" />
-                  <span>{unit}</span>
-                </div>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-black uppercase ${
-                    activeLog ? "bg-sky-100 text-sky-900 border border-sky-300" : "bg-emerald-100 text-emerald-800"
-                  }`}
-                >
-                  {activeLog ? "IN USE" : "AVAILABLE"}
-                </span>
+              <div className="mt-5 pt-3">
+                {isVacant ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDryerId(dryer.id);
+                      setActiveModal("LOAD");
+                    }}
+                    className="w-full rounded-lg bg-emerald-700 py-2.5 text-sm font-bold text-white shadow hover:bg-emerald-800"
+                  >
+                    + Load New Batch
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDryerId(dryer.id);
+                      setActiveModal("UNLOAD");
+                    }}
+                    className="w-full rounded-lg border border-red-300 bg-white py-2.5 text-sm font-bold text-red-700 shadow-sm hover:bg-red-50"
+                  >
+                    Finish & Unload Dryer
+                  </button>
+                )}
               </div>
-
-              {activeLog ? (
-                <div className="mt-4 space-y-2 border-t border-sky-200 pt-3 text-sm text-slate-700">
-                  <div className="flex items-center justify-between font-semibold">
-                    <span className="text-slate-500">Owner:</span>
-                    <span className="font-bold text-slate-900">{activeLog.ownerName}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">MC Before → Target:</span>
-                    <span className="font-bold text-sky-900">{activeLog.moistureBefore}% → 14.0%</span>
-                  </div>
-                  <div className="flex items-center justify-between font-bold text-sky-900">
-                    <span className="flex items-center gap-1 text-xs">
-                      <Clock className="h-4 w-4 text-sky-600" /> Est. Drying Time:
-                    </span>
-                    <span>{activeEst?.formattedText}</span>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-4 text-sm text-slate-500 italic">Click to select and log solar drying batch</p>
-              )}
             </div>
           );
         })}
       </div>
 
-      {/* MANUAL LOG & MOISTURE TIME PREDICTION FORM */}
-      <div className={`${cardClass} border-amber-300 bg-white p-6 shadow-md space-y-6`}>
-        <div className="flex items-center justify-between border-b pb-3 border-amber-100">
-          <div>
-            <h3 className="text-xl font-bold text-slate-900">Manual Dryer Log (Loading & Unloading)</h3>
-            <p className="text-sm text-slate-600">Currently Logging for: <strong className="text-amber-900 text-base">{activeUnit}</strong></p>
+      {/* LOAD MODAL */}
+      {activeModal === "LOAD" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-xl font-bold text-slate-900">Load Batch to Dryer</h3>
+            <form onSubmit={handleConfirmLoad} className="mt-4 space-y-4">
+              <div>
+                <label className={labelClass}>Batch Source Type</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSourceType("DRYING_ONLY")}
+                    className={`rounded-lg border p-3 text-sm font-bold ${sourceType === "DRYING_ONLY" ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-300 bg-white text-slate-600"
+                      }`}
+                  >
+                    Drying Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSourceType("PALAY_BUYING")}
+                    className={`rounded-lg border p-3 text-sm font-bold ${sourceType === "PALAY_BUYING" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-white text-slate-600"
+                      }`}
+                  >
+                    Palay Buying
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>{sourceType === "DRYING_ONLY" ? "Customer Name" : "Palay Buying Transaction"}</label>
+                {sourceType === "DRYING_ONLY" ? (
+                  <input
+                    type="text"
+                    required
+                    placeholder="Juan Dela Cruz"
+                    value={customerOrRef}
+                    onChange={(e) => setCustomerOrRef(e.target.value)}
+                    className={inputClass}
+                  />
+                ) : (
+                  <select
+                    required
+                    onChange={(e) => {
+                      const batch = buyingBatches.find((b) => b.id === e.target.value);
+                      if (batch) {
+                        setSelectedBatchId(batch.batch_id);
+                        setCustomerOrRef(batch.palay_batches?.supplier_name || batch.id);
+                        setBags(batch.bags);
+                        setInitialMC(batch.moisture_before);
+                      }
+                    }}
+                    className={inputClass}
+                  >
+                    <option value="">Select Palay Buying Transaction...</option>
+                    {buyingBatches.map((batch) => (
+                      <option key={batch.id} value={batch.id}>
+                        {batch.palay_batches?.batch_code || batch.id} ({batch.bags} kaban)
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelClass}>Bags (Kaban)</label>
+                  <input type="number" required value={bags} onChange={(e) => setBags(Number(e.target.value))} className={inputClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Initial Moisture (%)</label>
+                  <input type="number" step="0.1" required value={initialMC} onChange={(e) => setInitialMC(Number(e.target.value))} className={inputClass} />
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Loading Start Time</label>
+                <input type="time" required value={loadingTime} onChange={(e) => setLoadingTime(e.target.value)} className={inputClass} />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3">
+                <button type="button" onClick={() => setActiveModal(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+                  Cancel
+                </button>
+                <button type="submit" className={buttonPrimary}>
+                  Confirm & Save
+                </button>
+              </div>
+            </form>
           </div>
-          <span className="rounded-full bg-amber-100 px-3.5 py-1 text-sm font-bold text-amber-900 uppercase">
-            {isMechanical ? "Mechanical Drying" : "Solar Drying"}
-          </span>
         </div>
+      )}
 
-        {/* ANALYSIS PREDICTION CALLOUT */}
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 font-bold text-base text-amber-950">
-              <Droplets className="h-5 w-5 text-amber-700" />
-              <span>Moisture Analysis & Estimated Drying Duration:</span>
-            </div>
-            <p className="text-sm text-slate-700">
-              Target reduction: <strong className="text-amber-900 font-bold">{numMCBefore}% MC → 14.0% MC</strong> ({estimate.moistureToDrop.toFixed(1)}% moisture to drop)
-            </p>
-          </div>
-          <div className="rounded-lg bg-amber-600 px-5 py-3 text-white text-center shadow-sm">
-            <p className="text-xs uppercase font-bold tracking-wider opacity-90">Estimated Time Needed</p>
-            <p className="text-2xl font-black">{estimate.formattedText}</p>
+      {/* UNLOAD MODAL */}
+      {activeModal === "UNLOAD" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-xl font-bold text-slate-900">Unload Batch</h3>
+            <form onSubmit={handleConfirmUnload} className="mt-5 space-y-4">
+              <div>
+                <label className={labelClass}>Final Moisture Content (%)</label>
+                <input type="number" step="0.1" required value={finalMC} onChange={(e) => setFinalMC(Number(e.target.value))} className={inputClass} />
+              </div>
+              <div>
+                <label className={labelClass}>Unloading Time</label>
+                <input type="time" required value={unloadingTime} onChange={(e) => setUnloadingTime(e.target.value)} className={inputClass} />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3">
+                <button type="button" onClick={() => setActiveModal(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-lg bg-red-600 px-5 py-2.5 text-base font-bold text-white shadow hover:bg-red-700">
+                  Confirm Unload & Save
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-
-        <form onSubmit={handleLogSubmit} className="space-y-5">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className={labelClass}>Selected Dryer Unit</label>
-              <select
-                value={activeUnit}
-                onChange={(e) => setActiveUnit(e.target.value)}
-                className={`${inputClass} font-bold`}
-              >
-                <optgroup label="Mechanical Dryers">
-                  {DRYER_UNITS.mechanical.map((u) => (
-                    <option key={u} value={u}>{u}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Solar Dryers">
-                  {DRYER_UNITS.solar.map((u) => (
-                    <option key={u} value={u}>{u}</option>
-                  ))}
-                </optgroup>
-              </select>
-            </div>
-
-            <div>
-              <label className={labelClass}>Owner of Drying Palay (May-ari ng Palay)</label>
-              <input
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                placeholder="e.g. Juan Dela Cruz / Farmers Coop"
-                required
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>Truck Plate Number (Plaka ng Truck)</label>
-              <input
-                value={truckPlate}
-                onChange={(e) => setTruckPlate(e.target.value)}
-                placeholder="e.g. ABC-1234"
-                className={`${inputClass} uppercase font-mono font-bold`}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>No. of Bags (Bilang ng Kaban)</label>
-              <input
-                type="number"
-                value={bagsCount}
-                onChange={(e) => setBagsCount(e.target.value)}
-                placeholder="150"
-                className={inputClass}
-              />
-            </div>
-
-            {/* Time Slot Start & End */}
-            <div>
-              <label className={labelClass}>Time Start - Loading (Oras ng Pagkarga)</label>
-              <input
-                type="time"
-                value={timeStart}
-                onChange={(e) => setTimeStart(e.target.value)}
-                required
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>Time End - Unloading Target (Oras ng Pag-un-load)</label>
-              <input
-                type="time"
-                value={timeEnd}
-                onChange={(e) => setTimeEnd(e.target.value)}
-                required
-                className={inputClass}
-              />
-            </div>
-
-            {/* Moisture Content Before & After */}
-            <div>
-              <label className={labelClass}>Moisture Content BEFORE Loading (%)</label>
-              <input
-                type="number"
-                step="0.1"
-                value={moistureBefore}
-                onChange={(e) => setMoistureBefore(e.target.value)}
-                required
-                placeholder="e.g. 24.5"
-                className={`${inputClass} font-bold text-lg text-amber-900`}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>Moisture Content AFTER Unloading Target (%)</label>
-              <input
-                type="number"
-                step="0.1"
-                value={moistureAfter}
-                onChange={(e) => setMoistureAfter(e.target.value)}
-                required
-                placeholder="e.g. 14.0"
-                className={`${inputClass} font-bold text-lg text-emerald-900`}
-              />
-            </div>
-          </div>
-
-          <button type="submit" className={`${buttonPrimary} w-full text-lg py-3 bg-amber-700 hover:bg-amber-800`}>
-            Submit Manual Dryer Log (I-record ang Pagpapatuyo)
-          </button>
-        </form>
-      </div>
-
-      {/* RECENT DRYER LOGS TABLE */}
-      <div className={`${cardClass} space-y-4 border-slate-200 bg-white p-6 shadow-sm`}>
-        <h3 className="text-xl font-bold text-slate-900">Recent Manual Dryer Monitoring Logs</h3>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-base">
-            <thead className="border-b bg-slate-100 text-sm font-bold uppercase tracking-wider text-slate-800">
-              <tr>
-                <th className="px-4 py-3">Dryer Unit</th>
-                <th className="px-4 py-3">Owner</th>
-                <th className="px-4 py-3">Truck Plate</th>
-                <th className="px-4 py-3 text-center">Loading Start</th>
-                <th className="px-4 py-3 text-center">Unloading End</th>
-                <th className="px-4 py-3 text-center">MC Before</th>
-                <th className="px-4 py-3 text-center">MC After</th>
-                <th className="px-4 py-3 text-center">Est. Duration</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-800">
-              {logs.map((l) => {
-                const est = calculateDryingTimeEstimate(l.moistureBefore, 14.0, l.method);
-                return (
-                  <tr key={l.id} className="hover:bg-slate-50 transition">
-                    <td className="px-4 py-3.5 font-bold text-slate-900">{l.dryerUnit}</td>
-                    <td className="px-4 py-3.5 font-semibold">{l.ownerName}</td>
-                    <td className="px-4 py-3.5 font-mono font-bold text-slate-800 uppercase">{l.truckPlate}</td>
-                    <td className="px-4 py-3.5 text-center font-medium">{l.timeStart}</td>
-                    <td className="px-4 py-3.5 text-center font-medium">{l.timeEnd}</td>
-                    <td className="px-4 py-3.5 text-center font-bold text-amber-700">{l.moistureBefore}%</td>
-                    <td className="px-4 py-3.5 text-center font-bold text-emerald-700">{l.moistureAfter}%</td>
-                    <td className="px-4 py-3.5 text-center font-bold text-amber-900">{est.formattedText}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

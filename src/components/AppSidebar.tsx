@@ -25,7 +25,7 @@ const nav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/procurement", label: "Palay Buying", icon: ShoppingBag },
   { href: "/sales", label: "Palay Selling", icon: Tag },
-  { href: "/drying", label: "Dryer Monitor", icon: CalendarDays },
+  { href: "/drying", label: "Drying Operation", icon: CalendarDays },
   { href: "/resources", label: "Resources & Maintenance", icon: Wrench },
   { href: "/costs", label: "Operational Costs", icon: Wallet },
   { href: "/analytics", label: "Analytics", icon: LineChart },
