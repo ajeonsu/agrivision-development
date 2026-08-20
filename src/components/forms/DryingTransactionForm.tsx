@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BatchSourceType, DryingTransactionSettlement } from "@/types/drying";
+import { useToast } from "@/components/ui/Toast";
 
 // Sample completed batches passed from Live Monitoring (will come from DB/Props)
 const SAMPLE_UNBILLED_BATCHES = [
@@ -37,9 +38,12 @@ const buttonPrimary =
   "rounded-lg bg-emerald-700 px-6 py-3 text-base font-bold text-white shadow hover:bg-emerald-800 transition";
 
 export function DryingTransactionForm() {
+  const toast = useToast();
+  const [unbilledBatches, setUnbilledBatches] = useState(SAMPLE_UNBILLED_BATCHES);
   const [selectedBatchId, setSelectedBatchId] = useState<string>(
-    SAMPLE_UNBILLED_BATCHES[0].id
+    SAMPLE_UNBILLED_BATCHES[0]?.id || ""
   );
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form State for "Drying Only" Customer
   const [ratePerBag, setRatePerBag] = useState<number>(35); // e.g. ₱35 / kaban
@@ -51,7 +55,7 @@ export function DryingTransactionForm() {
   const [laborCost, setLaborCost] = useState<number>(500);
 
   // Find currently selected batch
-  const selectedBatch = SAMPLE_UNBILLED_BATCHES.find(
+  const selectedBatch = unbilledBatches.find(
     (b) => b.id === selectedBatchId
   );
 
@@ -65,18 +69,44 @@ export function DryingTransactionForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedBatch) return;
+    if (!selectedBatch || isSubmitting) return;
+
+    setIsSubmitting(true);
 
     if (isDryingOnly) {
-      alert(
-        `Service Billing Saved!\nReceipt #: ${receiptNo}\nTotal Fee Charged: ₱${calculatedServiceFee.toLocaleString()}`
+      toast.success(
+        `Service Billing Saved! Receipt #${receiptNo || "N/A"} - Total Fee: ₱${calculatedServiceFee.toLocaleString()}`
       );
     } else {
-      alert(
-        `Internal Drying Cost Logged!\nTotal Expenses Added to Inventory Basis: ₱${calculatedInternalCost.toLocaleString()}`
+      toast.success(
+        `Internal Drying Cost Logged! Total Expenses Added: ₱${calculatedInternalCost.toLocaleString()}`
       );
     }
+
+    // Remove settled batch from dropdown and auto-select remaining
+    const remaining = unbilledBatches.filter((b) => b.id !== selectedBatchId);
+    setUnbilledBatches(remaining);
+    setSelectedBatchId(remaining[0]?.id || "");
+    setReceiptNo("");
+    
+    setTimeout(() => {
+      setIsSubmitting(false);
+    }, 400);
   };
+
+  if (unbilledBatches.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+          ✓
+        </div>
+        <h3 className="text-lg font-bold text-slate-900">All Completed Batches Settled!</h3>
+        <p className="mt-1 text-sm text-slate-500">
+          There are no pending completed drying batches requiring settlement or cost allocation.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -88,7 +118,7 @@ export function DryingTransactionForm() {
           onChange={(e) => setSelectedBatchId(e.target.value)}
           className={`${inputClass} font-semibold`}
         >
-          {SAMPLE_UNBILLED_BATCHES.map((batch) => (
+          {unbilledBatches.map((batch) => (
             <option key={batch.id} value={batch.id}>
               [{batch.sourceType === "DRYING_ONLY" ? "DRYING ONLY" : "PALAY BUYING"}] — {batch.batchNumber} ({batch.bags} bags / {batch.dryerUnitName})
             </option>
@@ -124,7 +154,7 @@ export function DryingTransactionForm() {
           <div>
             <span className="block text-xs font-medium text-slate-500 uppercase">Moisture Drop</span>
             <span className="text-base font-bold text-slate-900">
-              {selectedBatch.initialMC}% $\rightarrow$ {selectedBatch.finalMC}%
+              {selectedBatch.initialMC}% → {selectedBatch.finalMC}%
             </span>
           </div>
         </div>
@@ -219,8 +249,16 @@ export function DryingTransactionForm() {
       )}
 
       {/* SUBMIT BUTTON */}
-      <button type="submit" className={buttonPrimary}>
-        {isDryingOnly ? "Save & Issue Customer Billing" : "Save Expenses & Push to Selling Inventory"}
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className={`${buttonPrimary} ${isSubmitting ? "opacity-60 cursor-not-allowed" : ""}`}
+      >
+        {isSubmitting
+          ? "Saving Transaction..."
+          : isDryingOnly
+          ? "Save & Issue Customer Billing"
+          : "Save Expenses & Push to Selling Inventory"}
       </button>
     </form>
   );

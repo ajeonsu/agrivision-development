@@ -3,29 +3,22 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Leaf } from "lucide-react";
 import { AuthFormShell } from "@/components/auth/AuthFormShell";
-import { ROLE_PRESETS, type RoleTab } from "@/components/auth/role-presets";
+import { useToast } from "@/components/ui/Toast";
 import { inputClass, labelClass, buttonPrimary } from "@/components/ui/classes";
 
 export function LoginForm() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") ?? "/dashboard";
+  const { error: toastError } = useToast();
 
-  const [roleTab, setRoleTab] = useState<RoleTab>("owner");
-  const [email, setEmail] = useState(ROLE_PRESETS.owner.email);
+  const [email, setEmail] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  function selectRole(tab: RoleTab) {
-    setRoleTab(tab);
-    setEmail(ROLE_PRESETS[tab].email);
-  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     const form = new FormData(e.currentTarget);
     const res = await fetch("/api/login", {
@@ -39,102 +32,106 @@ export function LoginForm() {
     setLoading(false);
     if (!res.ok) {
       const body = await res.json();
-      setError(body.error ?? "Login failed.");
+      toastError(body.error ?? "Login failed. Please check your credentials.");
       return;
     }
-    // Full navigation so auth cookies apply in one round-trip (faster on Vercel).
+    // Full navigation so auth cookies apply in one round-trip
     window.location.assign(redirect);
   }
 
   return (
     <AuthFormShell>
-      <h2 className="text-2xl font-bold text-slate-900">Welcome back</h2>
-      <p className="mt-1 text-sm text-slate-500">Sign in to your account to continue</p>
-
-      <div className="mt-6 grid grid-cols-2 gap-2">
-        {(Object.keys(ROLE_PRESETS) as RoleTab[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => selectRole(key)}
-            className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
-              roleTab === key
-                ? "border-green-600 bg-green-50 text-green-800"
-                : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300"
-            }`}
-          >
-            {ROLE_PRESETS[key].label}
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-slate-400">{ROLE_PRESETS[roleTab].hint}</p>
-
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+      {/* Logo mark — visible only on mobile (branding panel hidden) */}
+      <div className="mb-6 flex items-center gap-2.5 lg:hidden">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
+          <Leaf className="h-5 w-5" strokeWidth={2.5} />
+        </div>
         <div>
-          <label className={labelClass} htmlFor="email">
-            Email
+          <p className="text-base font-bold text-slate-900">AgriVision</p>
+          <p className="text-xs text-slate-500">Palay Trading System</p>
+        </div>
+      </div>
+
+      <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+        Welcome back
+      </h2>
+      <p className="mt-1 text-sm text-slate-500">
+        Sign in to your AgriVision account
+      </p>
+
+      <form onSubmit={onSubmit} className="mt-8 space-y-5">
+        <div>
+          <label className={labelClass} htmlFor="login-email">
+            Email address
           </label>
           <input
-            id="email"
+            id="login-email"
             name="email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={inputClass}
-            placeholder="you@agrivision.com"
+            placeholder="you@example.com"
             autoComplete="email"
+            autoFocus
           />
         </div>
 
         <div>
-          <label className={labelClass} htmlFor="password">
+          <label className={labelClass} htmlFor="login-password">
             Password
           </label>
           <div className="relative mt-1">
             <input
-              id="password"
+              id="login-password"
               name="password"
               type={showPassword ? "text" : "password"}
               required
               minLength={6}
-              className={`${inputClass} pr-10`}
+              className={`${inputClass} pr-11`}
               placeholder="Enter your password"
               autoComplete="current-password"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
             </button>
           </div>
         </div>
 
-        {error ? (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-        ) : null}
-
-        <button type="submit" disabled={loading} className={`${buttonPrimary} w-full py-3`}>
-          {loading ? "Signing in…" : "Sign In"}
+        <button
+          type="submit"
+          disabled={loading}
+          className={`${buttonPrimary} w-full py-3 text-base`}
+        >
+          {loading ? (
+            <span className="flex items-center gap-2">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              Signing in…
+            </span>
+          ) : (
+            "Sign In"
+          )}
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <p className="mt-8 text-center text-sm text-slate-500">
         Don&apos;t have an account?{" "}
-        <Link href="/signup" className="font-semibold text-green-700 hover:underline">
-          Sign up
+        <Link
+          href="/signup"
+          className="font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+        >
+          Request access
         </Link>
-      </p>
-
-      <p className="mt-6 text-center text-xs text-slate-400">
-        Demo:{" "}
-        <span className="text-slate-500">
-          {ROLE_PRESETS[roleTab].email} · password{" "}
-          <code className="rounded bg-slate-100 px-1">AgriVision2026!</code>
-        </span>
       </p>
     </AuthFormShell>
   );

@@ -3,6 +3,7 @@
 import { Eye, Download } from "lucide-react";
 import { REPORT_MODULE_LABELS, type ReportModule } from "@/lib/reports/types";
 import { buttonPrimary, buttonOutline, cardClass } from "@/components/ui/classes";
+import { useToast } from "@/components/ui/Toast";
 
 const MODULES: ReportModule[] = [
   "overall",
@@ -30,11 +31,13 @@ export function ReportDownloads({
   year: number;
   month: number | null;
 }) {
+  const toast = useToast();
+
   async function run(module: ReportModule, preview: boolean) {
     const res = await fetch(buildUrl(module, year, month, preview));
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      alert(body.error ?? "Could not generate PDF.");
+      toast.error(body.error ?? "Could not generate PDF.");
       return;
     }
     const blob = await res.blob();

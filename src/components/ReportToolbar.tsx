@@ -3,6 +3,7 @@
 import { Eye, Download } from "lucide-react";
 import { buttonOutline, buttonPrimary } from "@/components/ui/classes";
 import type { ReportModule } from "@/lib/reports/types";
+import { useToast } from "@/components/ui/Toast";
 
 function buildUrl(module: ReportModule | "overall", preview: boolean) {
   const year = new Date().getFullYear();
@@ -14,23 +15,25 @@ function buildUrl(module: ReportModule | "overall", preview: boolean) {
   return `/api/reports/pdf?${params.toString()}`;
 }
 
-async function fetchPdf(module: ReportModule | "overall", preview: boolean) {
-  const res = await fetch(buildUrl(module, preview));
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    alert(body.error ?? "Could not generate PDF.");
-    return null;
-  }
-  return res.blob();
-}
-
 export function ReportToolbar({
   module = "overall",
 }: {
   module?: ReportModule | "overall";
 }) {
+  const toast = useToast();
+
+  async function fetchPdf(preview: boolean) {
+    const res = await fetch(buildUrl(module, preview));
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      toast.error(body.error ?? "Could not generate PDF.");
+      return null;
+    }
+    return res.blob();
+  }
+
   async function preview() {
-    const blob = await fetchPdf(module, true);
+    const blob = await fetchPdf(true);
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     window.open(url, "_blank", "noopener,noreferrer");
@@ -38,7 +41,7 @@ export function ReportToolbar({
   }
 
   async function download() {
-    const blob = await fetchPdf(module, false);
+    const blob = await fetchPdf(false);
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

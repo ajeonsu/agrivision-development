@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
 
 export function LogoutButton({ className }: { className?: string }) {
   const router = useRouter();
@@ -17,9 +18,10 @@ export function LogoutButton({ className }: { className?: string }) {
       onClick={logout}
       className={
         className ??
-        "mt-3 text-xs font-medium text-emerald-200 underline-offset-2 hover:underline"
+        "mt-3 flex items-center gap-2 text-xs font-medium text-emerald-200 underline-offset-2 hover:underline"
       }
     >
+      <LogOut className="h-3.5 w-3.5 shrink-0" />
       Sign out
     </button>
   );

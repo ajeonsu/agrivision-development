@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { BatchSourceType } from "@/types/drying";
+import { useToast } from "@/components/ui/Toast";
 
 const labelClass = "block text-sm font-semibold text-slate-700 mb-1.5";
 const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600";
@@ -25,6 +26,7 @@ const extractOwnerFromNotes = (notesStr?: string) => {
 };
 
 export function DryerMonitoringView() {
+  const toast = useToast();
   const [dryers, setDryers] = useState<any[]>([]);
   const [buyingBatches, setBuyingBatches] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -99,16 +101,16 @@ export function DryerMonitoringView() {
       const result = await res.json();
 
       if (!res.ok) {
-        alert(`Error saving to database: ${result.error?.message || JSON.stringify(result.error)}`);
+        toast.error(`Error saving to database: ${result.error?.message || JSON.stringify(result.error)}`);
         return;
       }
 
-      alert("Successfully loaded batch to dryer!");
+      toast.success("Successfully loaded batch to dryer!");
       setActiveModal(null);
       fetchOperationalData();
     } catch (err) {
       console.error("Save error:", err);
-      alert("Network error: Could not reach server.");
+      toast.error("Network error: Could not reach server.");
     }
   };
 
@@ -146,15 +148,16 @@ export function DryerMonitoringView() {
       });
 
       if (resStatus.ok && resTx.ok) {
-        alert(`Batch Unloaded successfully at ${finalMC}% MC!`);
+        toast.success(`Batch Unloaded successfully at ${finalMC}% MC!`);
         setActiveModal(null);
         fetchOperationalData();
       } else {
         const err = await resTx.json();
-        alert(`Failed to save unload: ${err.error?.message || JSON.stringify(err.error)}`);
+        toast.error(`Failed to save unload: ${err.error?.message || JSON.stringify(err.error)}`);
       }
     } catch (err) {
       console.error("Unload error:", err);
+      toast.error("An unexpected error occurred during unloading.");
     }
   };
 

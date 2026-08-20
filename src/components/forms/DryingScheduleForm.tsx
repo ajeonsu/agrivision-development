@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BatchSourceType, DryerMethod, HarvestSeason } from "@/types/drying";
+import { useToast } from "@/components/ui/Toast";
 
 // Sample un-dried purchases pulled from the Palay Buying module
 const UNASSIGNED_PALAY_BUYING_RECORDS = [
@@ -42,6 +43,7 @@ const SAMPLE_SCHEDULES = [
 ];
 
 export function DryingScheduleForm() {
+  const toast = useToast();
   const [schedules, setSchedules] = useState(SAMPLE_SCHEDULES);
   const [availablePalayBuying, setAvailablePalayBuying] = useState(UNASSIGNED_PALAY_BUYING_RECORDS);
 
@@ -93,11 +95,11 @@ export function DryingScheduleForm() {
     setSchedules([newEntry, ...schedules]);
     setCustomerName("");
     setNotes("");
-    alert("Queue / Reservation created successfully!");
+    toast.success("Queue / Reservation created successfully!");
   };
 
   const handleConvertToLive = (item: (typeof SAMPLE_SCHEDULES)[0]) => {
-    alert(
+    toast.info(
       `Transferring "${item.customerOrSupplierName}" (${item.estimatedBags} bags) directly to Live Monitoring!`
     );
   };

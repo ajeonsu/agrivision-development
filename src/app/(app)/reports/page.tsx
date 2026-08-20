@@ -1,6 +1,8 @@
+import { redirect } from "next/navigation";
 import { PageTitle } from "@/components/PageTitle";
 import { ReportDownloads } from "@/components/ReportDownloads";
 import { createClient } from "@/lib/supabase/server";
+import { getSessionProfile } from "@/lib/auth/session";
 import { aggregatePeriod, monthRange } from "@/lib/reports/aggregate";
 import { cardClass } from "@/components/ui/classes";
 import { peso } from "@/lib/format";
@@ -10,6 +12,11 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<{ year?: string; month?: string }>;
 }) {
+  const session = await getSessionProfile();
+  if (!session || session.profile.role === "staff") {
+    redirect("/dashboard");
+  }
+
   const params = await searchParams;
   const year = Number(params.year ?? new Date().getFullYear());
   const month = params.month ? Number(params.month) : null;
