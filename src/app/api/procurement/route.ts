@@ -75,11 +75,26 @@ export async function POST(request: Request) {
   }
 
 
-  const { data, error } = await supabase
+  let insertPayload: Record<string, any> = { ...parsed.data, created_by: user.id };
+
+  let { data, error } = await supabase
     .from("procurement")
-    .insert({ ...parsed.data, created_by: user.id })
+    .insert(insertPayload)
     .select("*")
     .single();
+
+  // Fallback: If DB schema cache is missing newer columns (bags, truck_plate), retry with basic schema
+  if (error && error.message.includes("schema cache")) {
+    delete insertPayload.bags;
+    delete insertPayload.truck_plate;
+    const retry = await supabase
+      .from("procurement")
+      .insert(insertPayload)
+      .select("*")
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

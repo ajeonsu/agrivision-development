@@ -6,9 +6,11 @@ import { buttonPrimary, cardClass, inputClass, labelClass } from "@/components/u
 import { TRUCK_PRESETS } from "@/lib/operations/trucksAndMoisture";
 import { getCurrentSeason, SEASON_OPTIONS } from "@/lib/utils/season";
 import { Truck } from "lucide-react";
+import { useToast } from "@/components/ui/Toast";
 
 export function ProcurementForm() {
   const router = useRouter();
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [selectedTruck, setSelectedTruck] = useState<string>("elf");
   const [bags, setBags] = useState<string>("");
@@ -24,7 +26,8 @@ export function ProcurementForm() {
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    const form = new FormData(e.currentTarget);
+    const formElement = e.currentTarget;
+    const form = new FormData(formElement);
     const body = Object.fromEntries(form.entries());
 
     const res = await fetch("/api/procurement", {
@@ -35,11 +38,14 @@ export function ProcurementForm() {
 
     if (!res.ok) {
       const json = await res.json();
-      setError(json.error?.fieldErrors ? "Validation failed." : json.error ?? "Save failed.");
+      const errorMsg = json.error?.fieldErrors ? "Validation failed." : json.error ?? "Save failed.";
+      setError(errorMsg);
+      toast.error(errorMsg);
       return;
     }
 
-    e.currentTarget.reset();
+    toast.success(`Palay Buying Record Saved! Total: ₱${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}`);
+    formElement.reset();
     setBags("");
     setWeightKg("");
     setPricePerKg("");

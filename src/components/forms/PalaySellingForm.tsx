@@ -8,9 +8,11 @@ import { getCurrentSeason, SEASON_OPTIONS } from "@/lib/utils/season";
 import type { Procurement } from "@/types/database";
 import { TrendingUp, TrendingDown, Receipt, Calculator } from "lucide-react";
 import { BuyingRecordCombobox } from "./BuyingRecordComboBox";
+import { useToast } from "@/components/ui/Toast";
 
 export function PalaySellingForm({ initialBuyingRecords }: { initialBuyingRecords?: Procurement[] }) {
   const router = useRouter();
+  const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [buyingList, setBuyingList] = useState<Procurement[]>(initialBuyingRecords ?? []);
   const [selectedBuyingId, setSelectedBuyingId] = useState<string>("");
@@ -78,10 +80,14 @@ export function PalaySellingForm({ initialBuyingRecords }: { initialBuyingRecord
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    const form = new FormData(e.currentTarget);
+    const formElement = e.currentTarget;
+    const form = new FormData(formElement);
     try {
       await createSale(form);
-      e.currentTarget.reset();
+      toast.success(
+        `Palay Selling Record Saved! ${isProfit ? "Net Profit" : "Loss"}: ₱${Math.abs(netProfit).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+      );
+      formElement.reset();
       setSelectedBuyingId("");
       setBags("");
       setWeightKg("");
@@ -97,7 +103,9 @@ export function PalaySellingForm({ initialBuyingRecords }: { initialBuyingRecord
       setSeason(getCurrentSeason());
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Save failed.");
+      const msg = err instanceof Error ? err.message : "Save failed.";
+      setError(msg);
+      toast.error(msg);
     }
   }
 

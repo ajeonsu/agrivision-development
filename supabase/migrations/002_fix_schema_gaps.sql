@@ -5,11 +5,16 @@
 -- ============================================================
 
 -- ─────────────────────────────────────────────────────────────
--- 1. procurement table — add is_sold flag
--- The createSale server action marks a buying batch as sold
--- after a sale transaction is recorded. Without this column
--- the UPDATE silently does nothing.
+-- 1. procurement table — add bags, truck_plate, and is_sold columns
+-- The Palay Buying form inserts bags and truck_plate, and createSale
+-- marks a buying batch as sold (is_sold).
 -- ─────────────────────────────────────────────────────────────
+ALTER TABLE public.procurement
+  ADD COLUMN IF NOT EXISTS bags integer DEFAULT 0;
+
+ALTER TABLE public.procurement
+  ADD COLUMN IF NOT EXISTS truck_plate text;
+
 ALTER TABLE public.procurement
   ADD COLUMN IF NOT EXISTS is_sold boolean NOT NULL DEFAULT false;
 

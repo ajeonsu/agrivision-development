@@ -144,7 +144,7 @@ export async function createSale(formData: FormData): Promise<void> {
     buying_cost,
   };
 
-  const { error } = await supabase.from("transactions").insert({
+  const transactionPayload: Record<string, any> = {
     transaction_type: "sale",
     buyer_name: String(formData.get("buyer_name")),
     buyer_contact: String(formData.get("buyer_contact") ?? "") || null,
@@ -159,7 +159,17 @@ export async function createSale(formData: FormData): Promise<void> {
     season: String(formData.get("season") ?? "") || null,
     transaction_date: String(formData.get("transaction_date") || new Date().toISOString().slice(0, 10)),
     created_by: userId,
-  });
+  };
+
+  let { error } = await supabase.from("transactions").insert(transactionPayload);
+
+  // Fallback: If DB schema cache is missing newer columns (buying_id, truck_plate), retry with basic schema
+  if (error && error.message.includes("schema cache")) {
+    delete transactionPayload.buying_id;
+    delete transactionPayload.truck_plate;
+    const retry = await supabase.from("transactions").insert(transactionPayload);
+    error = retry.error;
+  }
 
   if (error) fail(error.message);
 

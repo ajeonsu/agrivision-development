@@ -10,6 +10,7 @@ import { CostCategoryPill } from "@/components/costs/CostCategoryPill";
 import { ReportToolbar } from "@/components/ReportToolbar";
 import { cardClass, buttonPrimary, inputClass, labelClass } from "@/components/ui/classes";
 import { peso } from "@/lib/format";
+import { useToast } from "@/components/ui/Toast";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -45,6 +46,7 @@ export function OperationalCostsView({
   today: string;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [filter, setFilter] = useState<FilterId>("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [category, setCategory] = useState<CostDisplayGroup>("labor");
@@ -66,10 +68,13 @@ export function OperationalCostsView({
     form.set("category", dbCategory);
     try {
       await createOperationalCost(form);
+      toast.success("Operational cost recorded successfully!");
       setModalOpen(false);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save cost.");
+      const msg = err instanceof Error ? err.message : "Could not save cost.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

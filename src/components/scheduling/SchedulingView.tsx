@@ -26,6 +26,7 @@ import {
 import { StatusBadge } from "@/components/KpiCard";
 import { ReportToolbar } from "@/components/ReportToolbar";
 import { buttonPrimary, cardClass, inputClass, labelClass } from "@/components/ui/classes";
+import { useToast } from "@/components/ui/Toast";
 
 const SERVICE_TYPES: { id: ScheduleCategory; label: string }[] = [
   { id: "drying", label: "Drying" },
@@ -77,6 +78,7 @@ export function SchedulingView({
   today: string;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [date, setDate] = useState(defaultDate);
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
@@ -120,8 +122,10 @@ export function SchedulingView({
     setSaving(false);
     if (result.error) {
       setError(result.error);
+      toast.error(result.error);
       return;
     }
+    toast.success("Schedule created successfully!");
     setModalOpen(false);
     router.refresh();
   }

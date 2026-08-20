@@ -65,12 +65,15 @@ create table public.procurement (
   farmer_name text not null,
   farmer_contact text,
   agent_name text,
+  truck_plate text,
+  bags integer default 0,
   variety text not null,
   weight_kg numeric(12, 2) not null check (weight_kg > 0),
   moisture_percent numeric(5, 2) check (moisture_percent >= 0 and moisture_percent <= 100),
   price_per_kg numeric(12, 2) not null check (price_per_kg >= 0),
   total_amount numeric(14, 2) generated always as (weight_kg * price_per_kg) stored,
   season text,
+  is_sold boolean not null default false,
   procured_at date not null default current_date,
   notes text,
   created_by uuid references public.profiles (id),
@@ -95,6 +98,7 @@ create table public.drying_schedules (
 create table public.transactions (
   id uuid primary key default gen_random_uuid(),
   batch_id uuid references public.palay_batches (id) on delete set null,
+  buying_id uuid references public.procurement (id) on delete set null,
   transaction_type text not null check (
     transaction_type in ('drying', 'sale', 'haul')
   ),
@@ -106,6 +110,7 @@ create table public.transactions (
   drying_cost numeric(12, 2) check (drying_cost is null or drying_cost >= 0),
   buyer_name text,
   buyer_contact text,
+  truck_plate text,
   unit_price numeric(12, 2),
   sale_amount numeric(14, 2),
   haul_route text,
