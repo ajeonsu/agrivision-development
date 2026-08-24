@@ -27,9 +27,8 @@ export function KpiCard({
           {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
           {trend ? (
             <p
-              className={`mt-2 text-xs font-medium ${
-                trend.positive ? "text-green-600" : "text-amber-600"
-              }`}
+              className={`mt-2 text-xs font-medium ${trend.positive ? "text-green-600" : "text-amber-600"
+                }`}
             >
               {trend.text}
             </p>

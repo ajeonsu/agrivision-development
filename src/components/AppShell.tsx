@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AppSidebar } from "@/components/AppSidebar";
 import {
   Menu,
-  Leaf,
   LayoutDashboard,
   ShoppingBag,
   Tag,
@@ -44,19 +44,16 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
               key={href}
               href={href}
               prefetch
-              className={`flex flex-1 flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
-                active ? "text-emerald-400" : "text-slate-500 hover:text-slate-300"
-              }`}
+              className={`flex flex-1 flex-col items-center justify-center gap-0.5 px-1 transition-colors ${active ? "text-emerald-400" : "text-slate-500 hover:text-slate-300"
+                }`}
             >
               <Icon
-                className={`h-5 w-5 transition-transform ${
-                  active ? "scale-110" : ""
-                }`}
+                className={`h-5 w-5 transition-transform ${active ? "scale-110" : ""
+                  }`}
               />
               <span
-                className={`text-[9px] font-semibold uppercase tracking-wide ${
-                  active ? "text-emerald-400" : "text-slate-600"
-                }`}
+                className={`text-[9px] font-semibold uppercase tracking-wide ${active ? "text-emerald-400" : "text-slate-600"
+                  }`}
               >
                 {label}
               </span>
@@ -112,9 +109,9 @@ export function AppShell({
 
       {/* ── Main content area ── */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar */}
+        {/* Mobile top bar with custom image logo */}
         <header
-          className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 md:hidden"
+          className="sticky top-0 z-40 flex items-center justify-between px-4 py-2 md:hidden"
           style={{
             background: "rgba(10, 22, 40, 0.97)",
             borderBottom: "1px solid rgba(255,255,255,0.07)",
@@ -122,18 +119,21 @@ export function AppShell({
             WebkitBackdropFilter: "blur(12px)",
           }}
         >
-          <div className="flex items-center gap-2.5">
-            <div
-              className="flex h-8 w-8 items-center justify-center rounded-xl"
+          <Link href="/dashboard" className="flex items-center">
+            <Image
+              src="/agrivision-logo.png"
+              alt="AgriVision"
+              width={800}
+              height={300}
               style={{
-                background:
-                  "linear-gradient(135deg, #059669 0%, #047857 100%)",
+                width: "130px",
+                height: "auto",
+                maxWidth: "none",
               }}
-            >
-              <Leaf className="h-4 w-4 text-white" strokeWidth={2.5} />
-            </div>
-            <span className="text-sm font-bold text-white">AgriVision</span>
-          </div>
+              className="filter drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]"
+              priority
+            />
+          </Link>
 
           {/* Right: Menu button */}
           <button
@@ -145,7 +145,7 @@ export function AppShell({
           </button>
         </header>
 
-        {/* Page content — adds bottom padding on mobile so bottom nav doesn't overlap */}
+        {/* Page content */}
         <main className="min-h-screen min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
           {children}
         </main>
