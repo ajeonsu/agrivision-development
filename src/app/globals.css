@@ -1,23 +1,55 @@
 @import "tailwindcss";
 
 :root {
-  --sidebar: #0f172a;
-  --sidebar-hover: #1e293b;
-  --accent: #16a34a;
-  --accent-hover: #15803d;
-  --surface: #f1f5f9;
+  /* AgriVision Brand Tokens */
+  --brand-green: #009A44;
+  --brand-green-dark: #047857;
+  --brand-navy: #0a1628;
+  --brand-navy-dark: #070e18;
+  --brand-gold: #FFC700;
+
+  /* UI Surface & Text Tokens (Light Mode) */
+  --sidebar: #0a1628;
+  --sidebar-hover: #132238;
+  --accent: #009A44;
+  --accent-hover: #047857;
+  --surface: #f8fafc;
   --card: #ffffff;
   --foreground: #0f172a;
   --muted: #64748b;
+  --border: #e2e8f0;
 }
+
+/* Dark Mode Overrides */
+.dark {
+  --sidebar: #070e18;
+  --sidebar-hover: #0f1c2e;
+  --accent: #009A44;
+  --accent-hover: #047857;
+  --surface: #0b1320;
+  --card: #111c2e;
+  --foreground: #f8fafc;
+  --muted: #94a3b8;
+  --border: #1e293b;
+}
+
+/* Enable class-based dark mode for Tailwind CSS v4 */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Expose brand colors directly as Tailwind utilities */
+  --color-agri-green: var(--brand-green);
+  --color-agri-green-dark: var(--brand-green-dark);
+  --color-agri-navy: var(--brand-navy);
+  --color-agri-gold: var(--brand-gold);
 }
 
 body {
   background: var(--surface);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }

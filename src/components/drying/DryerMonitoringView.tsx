@@ -4,9 +4,11 @@ import { useState, useEffect } from "react";
 import { BatchSourceType } from "@/types/drying";
 import { useToast } from "@/components/ui/Toast";
 
-const labelClass = "block text-sm font-semibold text-slate-700 mb-1.5";
-const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-sm focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600";
-const buttonPrimary = "rounded-lg bg-emerald-700 px-5 py-2.5 text-base font-bold text-white shadow hover:bg-emerald-800 transition";
+const labelClass = "block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5";
+const inputClass =
+  "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-base text-slate-900 dark:text-white shadow-sm focus:border-[#009A44] focus:outline-none focus:ring-1 focus:ring-[#009A44]";
+const buttonPrimary =
+  "rounded-lg bg-[#009A44] dark:bg-emerald-600 px-5 py-2.5 text-base font-bold text-white shadow-sm hover:bg-[#008038] dark:hover:bg-emerald-500 transition-colors";
 
 // 1. UTILITY FUNCTIONS FOR FORMATTING
 const formatUnitName = (nameOrId: string) => {
@@ -162,7 +164,7 @@ export function DryerMonitoringView() {
   };
 
   if (isLoading) {
-    return <div className="p-8 text-center text-slate-500 font-bold">Loading dryer status from Supabase...</div>;
+    return <div className="p-8 text-center text-slate-500 dark:text-slate-400 font-bold">Loading dryer status from Supabase...</div>;
   }
 
   return (
@@ -176,14 +178,18 @@ export function DryerMonitoringView() {
           return (
             <div
               key={dryer.id}
-              className={`flex flex-col justify-between rounded-2xl border p-5 shadow-sm transition ${isVacant ? "border-slate-200 bg-white" : "border-emerald-300 bg-emerald-50/40"
+              className={`flex flex-col justify-between rounded-2xl border p-5 shadow-sm transition-all duration-200 ${isVacant
+                  ? "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                  : "border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/50 dark:bg-emerald-950/30"
                 }`}
             >
               <div>
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <span className="text-base font-bold text-slate-900">{displayName}</span>
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <span className="text-base font-bold text-slate-900 dark:text-white">{displayName}</span>
                   <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-bold ${isVacant ? "bg-slate-100 text-slate-600" : "bg-emerald-100 text-emerald-800"
+                    className={`rounded-full px-2.5 py-1 text-xs font-extrabold tracking-wide ${isVacant
+                        ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                        : "bg-emerald-100 dark:bg-emerald-950/80 text-[#009A44] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
                       }`}
                   >
                     {isVacant ? "VACANT" : "IN USE"}
@@ -191,26 +197,26 @@ export function DryerMonitoringView() {
                 </div>
 
                 {!isVacant ? (
-                  <div className="mt-4 space-y-2 text-sm text-slate-700">
+                  <div className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Batch Code:</span>
-                      <span className="font-bold text-slate-900">
+                      <span className="text-slate-500 dark:text-slate-400">Batch Code:</span>
+                      <span className="font-bold text-slate-900 dark:text-white">
                         {dryer.palay_batches?.batch_code || dryer.notes?.split("·")[0]?.replace("Notes:", "").trim() || "N/A"}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Supplier/Owner:</span>
-                      <span className="font-semibold text-slate-900">{ownerName}</span>
+                      <span className="text-slate-500 dark:text-slate-400">Supplier/Owner:</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-200">{ownerName}</span>
                     </div>
                     {dryer.notes && (
-                      <div className="mt-2 rounded-lg bg-slate-100/70 p-2 text-xs text-slate-600">
-                        <span className="font-semibold text-slate-700">Notes: </span>
+                      <div className="mt-2 rounded-lg bg-slate-100/80 dark:bg-slate-800/60 p-2 text-xs text-slate-600 dark:text-slate-300">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">Notes: </span>
                         {dryer.notes}
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="my-8 text-center text-sm font-medium text-slate-400">
+                  <div className="my-8 text-center text-sm font-medium text-slate-400 dark:text-slate-500">
                     Unit is available for immediate load
                   </div>
                 )}
@@ -224,7 +230,7 @@ export function DryerMonitoringView() {
                       setSelectedDryerId(dryer.id);
                       setActiveModal("LOAD");
                     }}
-                    className="w-full rounded-lg bg-emerald-700 py-2.5 text-sm font-bold text-white shadow hover:bg-emerald-800"
+                    className="w-full rounded-lg bg-[#009A44] dark:bg-emerald-600 py-2.5 text-sm font-bold text-white shadow hover:bg-[#008038] dark:hover:bg-emerald-500 transition-colors"
                   >
                     + Load New Batch
                   </button>
@@ -235,7 +241,7 @@ export function DryerMonitoringView() {
                       setSelectedDryerId(dryer.id);
                       setActiveModal("UNLOAD");
                     }}
-                    className="w-full rounded-lg border border-red-300 bg-white py-2.5 text-sm font-bold text-red-700 shadow-sm hover:bg-red-50"
+                    className="w-full rounded-lg border border-rose-300 dark:border-rose-800/80 bg-white dark:bg-slate-900 py-2.5 text-sm font-bold text-rose-700 dark:text-rose-400 shadow-sm hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                   >
                     Finish & Unload Dryer
                   </button>
@@ -248,9 +254,9 @@ export function DryerMonitoringView() {
 
       {/* LOAD MODAL */}
       {activeModal === "LOAD" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="text-xl font-bold text-slate-900">Load Batch to Dryer</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-xl">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white">Load Batch to Dryer</h3>
             <form onSubmit={handleConfirmLoad} className="mt-4 space-y-4">
               <div>
                 <label className={labelClass}>Batch Source Type</label>
@@ -258,7 +264,9 @@ export function DryerMonitoringView() {
                   <button
                     type="button"
                     onClick={() => setSourceType("DRYING_ONLY")}
-                    className={`rounded-lg border p-3 text-sm font-bold ${sourceType === "DRYING_ONLY" ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-300 bg-white text-slate-600"
+                    className={`rounded-lg border p-3 text-sm font-bold transition-colors ${sourceType === "DRYING_ONLY"
+                        ? "border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 dark:border-blue-500"
+                        : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                       }`}
                   >
                     Drying Only
@@ -266,7 +274,9 @@ export function DryerMonitoringView() {
                   <button
                     type="button"
                     onClick={() => setSourceType("PALAY_BUYING")}
-                    className={`rounded-lg border p-3 text-sm font-bold ${sourceType === "PALAY_BUYING" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-white text-slate-600"
+                    className={`rounded-lg border p-3 text-sm font-bold transition-colors ${sourceType === "PALAY_BUYING"
+                        ? "border-[#009A44] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-[#009A44] dark:text-emerald-300"
+                        : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                       }`}
                   >
                     Palay Buying
@@ -326,7 +336,11 @@ export function DryerMonitoringView() {
               </div>
 
               <div className="flex justify-end gap-3 pt-3">
-                <button type="button" onClick={() => setActiveModal(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(null)}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                >
                   Cancel
                 </button>
                 <button type="submit" className={buttonPrimary}>
@@ -340,9 +354,9 @@ export function DryerMonitoringView() {
 
       {/* UNLOAD MODAL */}
       {activeModal === "UNLOAD" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="text-xl font-bold text-slate-900">Unload Batch</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-xl">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white">Unload Batch</h3>
             <form onSubmit={handleConfirmUnload} className="mt-5 space-y-4">
               <div>
                 <label className={labelClass}>Final Moisture Content (%)</label>
@@ -354,10 +368,17 @@ export function DryerMonitoringView() {
               </div>
 
               <div className="flex justify-end gap-3 pt-3">
-                <button type="button" onClick={() => setActiveModal(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(null)}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                >
                   Cancel
                 </button>
-                <button type="submit" className="rounded-lg bg-red-600 px-5 py-2.5 text-base font-bold text-white shadow hover:bg-red-700">
+                <button
+                  type="submit"
+                  className="rounded-lg bg-rose-600 dark:bg-rose-700 px-5 py-2.5 text-base font-bold text-white shadow-sm hover:bg-rose-700 dark:hover:bg-rose-600 transition-colors"
+                >
                   Confirm Unload & Save
                 </button>
               </div>

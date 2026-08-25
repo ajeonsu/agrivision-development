@@ -12,9 +12,12 @@ import {
   Flame,
   Calendar as CalendarIcon,
   ListFilter,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/react/daygrid";
+import timeGridPlugin from "@fullcalendar/react/timegrid";
+import interactionPlugin from "@fullcalendar/react/interaction";
+
 import { createServiceSchedule } from "@/lib/actions/records";
 import {
   countByCategory,
@@ -39,12 +42,12 @@ const FILTERS = ["all", ...SERVICE_TYPES.map((s) => s.id)] as const;
 
 const categoryStyle: Record<
   ScheduleCategory,
-  { border: string; bg: string; text: string; icon: typeof Sun }
+  { border: string; bg: string; text: string; hex: string; icon: typeof Sun }
 > = {
-  drying: { border: "border-l-amber-400", bg: "bg-amber-50", text: "text-amber-800", icon: Sun },
-  hauling: { border: "border-l-blue-400", bg: "bg-blue-50", text: "text-blue-800", icon: Truck },
-  delivery: { border: "border-l-green-400", bg: "bg-green-50", text: "text-green-800", icon: Package },
-  worker: { border: "border-l-violet-400", bg: "bg-violet-50", text: "text-violet-800", icon: Users },
+  drying: { border: "border-l-amber-400", bg: "bg-amber-50", text: "text-amber-800", hex: "#f59e0b", icon: Sun },
+  hauling: { border: "border-l-blue-400", bg: "bg-blue-50", text: "text-blue-800", hex: "#3b82f6", icon: Truck },
+  delivery: { border: "border-l-green-400", bg: "bg-green-50", text: "text-green-800", hex: "#22c55e", icon: Package },
+  worker: { border: "border-l-violet-400", bg: "bg-violet-50", text: "text-violet-800", hex: "#8b5cf6", icon: Users },
 };
 
 const summaryCards = [
@@ -87,12 +90,6 @@ export function SchedulingView({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Calendar month state
-  const [currentMonth, setCurrentMonth] = useState(() => {
-    const d = new Date(defaultDate || new Date());
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  });
-
   const dayRows = useMemo(
     () => withActiveDryingBatches(rows, date, activeDryingBatches),
     [rows, date, activeDryingBatches]
@@ -104,6 +101,20 @@ export function SchedulingView({
     if (filter === "all") return dayRows;
     return dayRows.filter((r) => r.category === filter);
   }, [dayRows, filter]);
+
+  // Convert application rows into FullCalendar event objects
+  const calendarEvents = useMemo(() => {
+    const activeRows = filter === "all" ? rows : rows.filter((r) => r.category === filter);
+    return activeRows.map((r) => ({
+      id: `${r.category}-${r.id}`,
+      title: r.title,
+      start: r.timeStart ? `${r.date}T${r.timeStart}` : r.date,
+      end: r.timeEnd ? `${r.date}T${r.timeEnd}` : undefined,
+      backgroundColor: categoryStyle[r.category]?.hex || "#64748b",
+      borderColor: categoryStyle[r.category]?.hex || "#64748b",
+      extendedProps: { ...r },
+    }));
+  }, [rows, filter]);
 
   const resourceOptions =
     serviceType === "drying"
@@ -129,35 +140,6 @@ export function SchedulingView({
     setModalOpen(false);
     router.refresh();
   }
-
-  // --- Calendar Grid Generation Logic ---
-  const calendarDays = useMemo(() => {
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    const firstDayIndex = new Date(year, month, 1).getDay();
-    const totalDays = new Date(year, month + 1, 0).getDate();
-
-    const days = [];
-    // Padding previous month days
-    for (let i = 0; i < firstDayIndex; i++) {
-      days.push(null);
-    }
-    // Current month days
-    for (let day = 1; day <= totalDays; day++) {
-      const formattedMonth = String(month + 1).padStart(2, "0");
-      const formattedDay = String(day).padStart(2, "0");
-      const dateStr = `${year}-${formattedMonth}-${formattedDay}`;
-
-      // Count tasks for this date
-      const dayTasks = rows.filter((r) => r.date === dateStr);
-      days.push({ day, dateStr, tasks: dayTasks });
-    }
-    return days;
-  }, [currentMonth, rows]);
-
-  const changeMonth = (offset: number) => {
-    setCurrentMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + offset, 1));
-  };
 
   return (
     <div>
@@ -202,7 +184,7 @@ export function SchedulingView({
         </div>
       </div>
 
-      {/* Summary Kpi Cards */}
+      {/* Summary KPI Cards */}
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {summaryCards.map(({ key, label, icon: Icon, card }) => (
           <div key={key} className={`rounded-xl p-4 ${card}`}>
@@ -217,7 +199,7 @@ export function SchedulingView({
         ))}
       </div>
 
-      {/* DATE SELECTOR & CATEGORY FILTERS */}
+      {/* Date Selector & Category Filters */}
       <div className={`${cardClass} mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
         <div className="flex items-center gap-2">
           <input
@@ -251,94 +233,37 @@ export function SchedulingView({
         </div>
       </div>
 
-      {/* CALENDAR MONTH GRID VIEW */}
+      {/* FULLCALENDAR V7 VIEW */}
       {viewMode === "calendar" ? (
-        <div className={`${cardClass} space-y-4`}>
-          <div className="flex items-center justify-between border-b pb-4">
-            <h2 className="text-lg font-bold text-slate-900">
-              {currentMonth.toLocaleString("default", { month: "long", year: "numeric" })}
-            </h2>
-            <div className="flex gap-1">
-              <button
-                type="button"
-                onClick={() => changeMonth(-1)}
-                className="rounded-lg border p-1.5 text-slate-600 hover:bg-slate-100"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => changeMonth(1)}
-                className="rounded-lg border p-1.5 text-slate-600 hover:bg-slate-100"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold uppercase text-slate-400">
-            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
-          </div>
-
-          <div className="grid grid-cols-7 gap-2">
-            {calendarDays.map((item, index) => {
-              if (!item) {
-                return <div key={`empty-${index}`} className="h-24 rounded-lg bg-slate-50/50" />;
+        <div
+          className={`${cardClass} p-4 [&_.fc]:font-sans [&_.fc-button-primary]:bg-slate-900 [&_.fc-button-primary]:border-slate-900 [&_.fc-button-primary:hover]:bg-slate-800 [&_.fc-daygrid-day.fc-day-today]:bg-green-50/50`}
+        >
+          <FullCalendar
+            plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+            initialView="dayGridMonth"
+            initialDate={date}
+            headerToolbar={{
+              left: "prev,next today",
+              center: "title",
+              right: "dayGridMonth,timeGridWeek",
+            }}
+            events={calendarEvents}
+            dateClick={(info) => {
+              setDate(info.dateStr);
+              setViewMode("list");
+            }}
+            eventClick={(info) => {
+              const eventDate = info.event.startStr.split("T")[0];
+              if (eventDate) {
+                setDate(eventDate);
+                setViewMode("list");
               }
-
-              const isSelected = item.dateStr === date;
-              const isToday = item.dateStr === today;
-
-              return (
-                <div
-                  key={item.dateStr}
-                  onClick={() => {
-                    setDate(item.dateStr);
-                    setViewMode("list"); // Auto switch to detailed list on selection
-                  }}
-                  className={`flex h-24 flex-col justify-between rounded-xl border p-2 cursor-pointer transition hover:border-green-500 ${isSelected
-                    ? "border-green-600 bg-green-50/40 ring-2 ring-green-600/20"
-                    : "border-slate-200 bg-white"
-                    }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`text-xs font-bold ${isToday ? "rounded-full bg-green-600 px-1.5 py-0.5 text-white" : "text-slate-700"
-                        }`}
-                    >
-                      {item.day}
-                    </span>
-                    {item.tasks.length > 0 && (
-                      <span className="rounded-full bg-slate-900 px-1.5 py-0.2 text-[10px] font-black text-white">
-                        {item.tasks.length}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Badges preview inside cell */}
-                  <div className="space-y-1 overflow-hidden">
-                    {item.tasks.slice(0, 2).map((t) => (
-                      <div
-                        key={t.id}
-                        className={`truncate rounded px-1 py-0.5 text-[10px] font-semibold ${categoryStyle[t.category].bg
-                          } ${categoryStyle[t.category].text}`}
-                      >
-                        {t.title}
-                      </div>
-                    ))}
-                    {item.tasks.length > 2 && (
-                      <div className="text-[9px] font-bold text-slate-400 text-center">
-                        +{item.tasks.length - 2} more
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+            }}
+            height="auto"
+          />
         </div>
       ) : (
-
+        /* LIST VIEW */
         <div className="space-y-3">
           {filtered.length === 0 ? (
             <div className={`${cardClass} text-center text-sm text-slate-500`}>
@@ -354,9 +279,7 @@ export function SchedulingView({
                   className={`${cardClass} ${style.border} border-l-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}
                 >
                   <div className="flex gap-4">
-                    <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${style.bg}`}
-                    >
+                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${style.bg}`}>
                       <Icon className={`h-6 w-6 ${style.text}`} />
                     </div>
                     <div>

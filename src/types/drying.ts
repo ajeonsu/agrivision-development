@@ -14,7 +14,7 @@ export type ServicePaymentStatus = "UNBILLED" | "PENDING_PAYMENT" | "PAID";
  */
 export interface DryerUnit {
     id: string;
-    name: string; // e.g. "Mechanical Dryer #1", "Solar Area A (Half)"
+    name: string;
     method: DryerMethod;
     capacityBags: number;
     status: DryerUnitStatus;

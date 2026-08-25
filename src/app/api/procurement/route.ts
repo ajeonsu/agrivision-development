@@ -5,19 +5,32 @@ import { canManageRecords } from "@/lib/auth/roles";
 import type { UserRole } from "@/types/database";
 
 const procurementSchema = z.object({
-  farmer_name: z.string().min(1),
-  farmer_contact: z.string().optional(),
-  agent_name: z.string().optional(),
-  truck_plate: z.string().optional(),
-  bags: z.coerce.number().optional(),
-  variety: z.string().min(1),
-  weight_kg: z.coerce.number().positive(),
-  moisture_percent: z.coerce.number().min(0).max(100).optional(),
-  price_per_kg: z.coerce.number().nonnegative(),
-  season: z.string().optional(),
-  procured_at: z.string().optional(),
-  batch_id: z.string().uuid().optional().nullable(),
-  notes: z.string().optional(),
+  farmer_name: z.string().min(1, "Farmer name is required"),
+  farmer_contact: z.preprocess(
+    (val) => (val === "" || val === undefined ? null : String(val).trim()),
+    z.string().regex(/^\d{11}$/, "Contact number must be exactly 11 digits").optional().nullable()
+  ),
+  agent_name: z.preprocess((val) => (val === "" ? null : val), z.string().optional().nullable()),
+  truck_plate: z.preprocess(
+    (val) => (typeof val === "string" && val.trim() ? val.trim().toUpperCase() : null),
+    z.string().regex(/^[A-Z0-9]{2,4}-[A-Z0-9]{3,4}$/, "Truck plate must follow ABC-1234 format").optional().nullable()
+  ),
+  truck_type: z.preprocess((val) => (val === "" ? null : val), z.string().optional().nullable()),
+  bags: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? null : Number(val)),
+    z.number().positive().optional().nullable()
+  ),
+  variety: z.string().min(1, "Variety is required"),
+  weight_kg: z.coerce.number().positive("Weight must be greater than 0"),
+  moisture_percent: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? null : Number(val)),
+    z.number().min(0).max(100).optional().nullable()
+  ),
+  price_per_kg: z.coerce.number().nonnegative("Price cannot be negative"),
+  season: z.preprocess((val) => (val === "" ? null : val), z.string().optional().nullable()),
+  procured_at: z.preprocess((val) => (val === "" ? null : val), z.string().optional().nullable()),
+  batch_id: z.preprocess((val) => (val === "" ? null : val), z.string().uuid().optional().nullable()),
+  notes: z.preprocess((val) => (val === "" ? null : val), z.string().optional().nullable()),
 });
 
 export async function GET(request: Request) {
@@ -27,8 +40,6 @@ export async function GET(request: Request) {
   const from = searchParams.get("from");
   const to = searchParams.get("to");
   const q = searchParams.get("q");
-
-
   const unsoldOnly = searchParams.get("unsold_only") === "true";
 
   let query = supabase
@@ -36,27 +47,22 @@ export async function GET(request: Request) {
     .select("*, palay_batches(batch_code)")
     .order("procured_at", { ascending: false });
 
-  if (unsoldOnly) query = query.eq("is_sold", false); // Filters out sold batches for Selling Form dropdown
+  if (unsoldOnly) query = query.eq("is_sold", false);
   if (season) query = query.eq("season", season);
   if (from) query = query.gte("procured_at", from);
   if (to) query = query.lte("procured_at", to);
   if (q) query = query.or(`farmer_name.ilike.%${q}%,variety.ilike.%${q}%`);
 
   const { data, error } = await query;
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ data });
 }
 
 export async function POST(request: Request) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -70,34 +76,26 @@ export async function POST(request: Request) {
 
   const body = await request.json();
   const parsed = procurementSchema.safeParse(body);
+
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
+  const computedTotal = Number((parsed.data.weight_kg * parsed.data.price_per_kg).toFixed(2));
+  const insertPayload = {
+    ...parsed.data,
+    total_amount: computedTotal,
+    procured_at: parsed.data.procured_at || new Date().toISOString(),
+    is_sold: false,
+    created_by: user.id,
+  };
 
-  let insertPayload: Record<string, any> = { ...parsed.data, created_by: user.id };
-
-  let { data, error } = await supabase
+  const { data, error } = await supabase
     .from("procurement")
     .insert(insertPayload)
     .select("*")
     .single();
 
-  // Fallback: If DB schema cache is missing newer columns (bags, truck_plate), retry with basic schema
-  if (error && error.message.includes("schema cache")) {
-    delete insertPayload.bags;
-    delete insertPayload.truck_plate;
-    const retry = await supabase
-      .from("procurement")
-      .insert(insertPayload)
-      .select("*")
-      .single();
-    data = retry.data;
-    error = retry.error;
-  }
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ data }, { status: 201 });
 }

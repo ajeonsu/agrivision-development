@@ -30,12 +30,12 @@ const SAMPLE_UNBILLED_BATCHES = [
   },
 ];
 
-// UI Class Constants for 30-50 Age Readability
-const labelClass = "block text-sm font-semibold text-slate-700 mb-1.5";
+// UI Class Constants with Dark Mode Support
+const labelClass = "block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5";
 const inputClass =
-  "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-sm focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600";
+  "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-base text-slate-900 dark:text-white shadow-sm focus:border-[#009A44] focus:outline-none focus:ring-1 focus:ring-[#009A44]";
 const buttonPrimary =
-  "rounded-lg bg-emerald-700 px-6 py-3 text-base font-bold text-white shadow hover:bg-emerald-800 transition";
+  "rounded-lg bg-[#009A44] dark:bg-emerald-600 px-6 py-3 text-base font-bold text-white shadow-sm hover:bg-[#008038] dark:hover:bg-emerald-500 transition-colors";
 
 export function DryingTransactionForm() {
   const toast = useToast();
@@ -88,7 +88,7 @@ export function DryingTransactionForm() {
     setUnbilledBatches(remaining);
     setSelectedBatchId(remaining[0]?.id || "");
     setReceiptNo("");
-    
+
     setTimeout(() => {
       setIsSubmitting(false);
     }, 400);
@@ -96,12 +96,12 @@ export function DryingTransactionForm() {
 
   if (unbilledBatches.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+      <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-8 text-center">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-[#009A44] dark:text-emerald-400">
           ✓
         </div>
-        <h3 className="text-lg font-bold text-slate-900">All Completed Batches Settled!</h3>
-        <p className="mt-1 text-sm text-slate-500">
+        <h3 className="text-lg font-bold text-slate-900 dark:text-white">All Completed Batches Settled!</h3>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           There are no pending completed drying batches requiring settlement or cost allocation.
         </p>
       </div>
@@ -111,7 +111,7 @@ export function DryingTransactionForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* STEP 1: SELECT COMPLETED BATCH */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-4">
         <label className={labelClass}>Select Completed Batch to Settle</label>
         <select
           value={selectedBatchId}
@@ -128,32 +128,36 @@ export function DryingTransactionForm() {
 
       {/* BATCH SUMMARY HIGHLIGHT CARD */}
       {selectedBatch && (
-        <div className="grid gap-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-sm sm:grid-cols-4">
+        <div className="grid gap-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-4 text-sm sm:grid-cols-4">
           <div>
-            <span className="block text-xs font-medium text-slate-500 uppercase">Batch Type</span>
-            <span className={`inline-block mt-1 px-2.5 py-1 rounded-full text-xs font-bold ${isDryingOnly ? "bg-blue-100 text-blue-800" : "bg-emerald-100 text-emerald-800"
-              }`}>
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Batch Type</span>
+            <span
+              className={`inline-block mt-1 px-2.5 py-1 rounded-full text-xs font-bold ${isDryingOnly
+                  ? "bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
+                  : "bg-emerald-100 dark:bg-emerald-950/80 text-[#009A44] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
+                }`}
+            >
               {isDryingOnly ? "Drying Only (Customer)" : "Palay Buying (In-House)"}
             </span>
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-slate-500 uppercase">Owner / Source</span>
-            <span className="text-base font-bold text-slate-900">
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Owner / Source</span>
+            <span className="text-base font-bold text-slate-900 dark:text-white">
               {isDryingOnly ? selectedBatch.customerName : selectedBatch.palayBuyingId}
             </span>
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-slate-500 uppercase">Bag Count / Weight</span>
-            <span className="text-base font-bold text-slate-900">
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Bag Count / Weight</span>
+            <span className="text-base font-bold text-slate-900 dark:text-white">
               {selectedBatch.bags} kaban ({selectedBatch.weightKg.toLocaleString()} kg)
             </span>
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-slate-500 uppercase">Moisture Drop</span>
-            <span className="text-base font-bold text-slate-900">
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Moisture Drop</span>
+            <span className="text-base font-bold text-slate-900 dark:text-white">
               {selectedBatch.initialMC}% → {selectedBatch.finalMC}%
             </span>
           </div>
@@ -163,8 +167,8 @@ export function DryingTransactionForm() {
       {/* STEP 2: DYNAMIC FORM BASED ON SOURCE TYPE */}
       {isDryingOnly ? (
         /* FORM A: DRYING ONLY (CUSTOMER BILLING) */
-        <div className="space-y-5 rounded-xl border border-slate-200 p-5">
-          <h3 className="text-lg font-bold text-slate-900">
+        <div className="space-y-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
             Drying Only — Customer Billing
           </h3>
 
@@ -193,17 +197,17 @@ export function DryingTransactionForm() {
             </div>
           </div>
 
-          <div className="rounded-lg bg-slate-100 p-4 text-right">
-            <span className="text-sm font-semibold text-slate-600">Total Customer Fee: </span>
-            <span className="ml-2 text-2xl font-extrabold text-emerald-800">
+          <div className="rounded-lg bg-slate-100 dark:bg-slate-800 p-4 text-right">
+            <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">Total Customer Fee: </span>
+            <span className="ml-2 text-2xl font-extrabold text-[#009A44] dark:text-emerald-400">
               ₱{calculatedServiceFee.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
             </span>
           </div>
         </div>
       ) : (
         /* FORM B: PALAY BUYING (INTERNAL EXPENSES) */
-        <div className="space-y-5 rounded-xl border border-slate-200 p-5">
-          <h3 className="text-lg font-bold text-slate-900">
+        <div className="space-y-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
             Palay Buying — Internal Operational Costs
           </h3>
 
@@ -239,9 +243,9 @@ export function DryingTransactionForm() {
             </div>
           </div>
 
-          <div className="rounded-lg bg-slate-100 p-4 text-right">
-            <span className="text-sm font-semibold text-slate-600">Total Operational Cost Added to Inventory: </span>
-            <span className="ml-2 text-2xl font-extrabold text-slate-900">
+          <div className="rounded-lg bg-slate-100 dark:bg-slate-800 p-4 text-right">
+            <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">Total Operational Cost Added to Inventory: </span>
+            <span className="ml-2 text-2xl font-extrabold text-slate-900 dark:text-white">
               ₱{calculatedInternalCost.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
             </span>
           </div>
@@ -257,8 +261,8 @@ export function DryingTransactionForm() {
         {isSubmitting
           ? "Saving Transaction..."
           : isDryingOnly
-          ? "Save & Issue Customer Billing"
-          : "Save Expenses & Push to Selling Inventory"}
+            ? "Save & Issue Customer Billing"
+            : "Save Expenses & Push to Selling Inventory"}
       </button>
     </form>
   );

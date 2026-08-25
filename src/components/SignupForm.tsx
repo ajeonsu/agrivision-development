@@ -18,9 +18,9 @@ export function SignupForm() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#070e18] text-slate-100 flex flex-col font-sans selection:bg-[#009A44] selection:text-white">
+    <div className="min-h-screen w-full bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-[#009A44] selection:text-white">
       {/* Navbar Header */}
-      <header className="w-full border-b border-slate-800/80 bg-[#0a1628]/90 backdrop-blur-md px-4 sm:px-8 py-3 flex items-center justify-between sticky top-0 z-30">
+      <header className="w-full border-b border-slate-200 bg-white/90 backdrop-blur-md px-4 sm:px-8 py-3 flex items-center justify-between sticky top-0 z-30">
         <Link href="/login" className="flex items-center">
           <Image
             src="/agrivision-logo.png"
@@ -31,43 +31,43 @@ export function SignupForm() {
             priority
           />
         </Link>
-        <div className="flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-slate-400 bg-slate-900/80 px-3 py-1.5 rounded-full border border-slate-800">
+        <div className="flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
           <span className="h-2 w-2 rounded-full bg-[#009A44] animate-pulse" />
           Internal System v1.0
         </div>
       </header>
 
       {/* Main Hero & Authentication Area */}
-      <section className="relative w-full overflow-hidden bg-[#0a1628] py-10 sm:py-14 px-4 sm:px-6 lg:px-8 border-b border-slate-800/60">
-        {/* Dynamic Background Grid and Atmospheric Glow */}
+      <section className="relative w-full overflow-hidden bg-slate-100 py-10 sm:py-14 px-4 sm:px-6 lg:px-8 border-b border-slate-200">
+        {/* Dynamic Light Background Grid and Subtle Color Glow */}
         <div className="absolute inset-0 pointer-events-none">
           <div
-            className="absolute inset-0 opacity-[0.08]"
+            className="absolute inset-0 opacity-[0.12]"
             style={{
               backgroundImage: `radial-gradient(#009A44 1px, transparent 1px)`,
               backgroundSize: '24px 24px'
             }}
           />
-          <div className="absolute -top-24 -left-20 w-80 sm:w-96 h-80 sm:h-96 bg-[#009A44]/25 rounded-full blur-[120px]" />
-          <div className="absolute -bottom-20 -right-20 w-64 sm:w-80 h-64 sm:h-80 bg-[#FFC700]/10 rounded-full blur-[100px]" />
+          <div className="absolute -top-24 -left-20 w-80 sm:w-96 h-80 sm:h-96 bg-[#009A44]/15 rounded-full blur-[100px]" />
+          <div className="absolute -bottom-20 -right-20 w-64 sm:w-80 h-64 sm:h-80 bg-[#FFC700]/20 rounded-full blur-[90px]" />
         </div>
 
         <div className="relative max-w-5xl mx-auto flex flex-col items-center">
           {/* Header Title & Tagline */}
           <div className="text-center max-w-2xl mb-6 sm:mb-8 space-y-2">
-            <span className="inline-block text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#FFC700] bg-[#FFC700]/10 px-3 py-1 rounded-full border border-[#FFC700]/20">
+            <span className="inline-block text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#009A44] bg-[#009A44]/10 px-3 py-1 rounded-full border border-[#009A44]/20">
               Authorized Personnel Provisioning
             </span>
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
               Palay Trading Operations Portal
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400">
+            <p className="text-xs sm:text-sm text-slate-600">
               Submit your credentials to request authorized access to the AgriVision system.
             </p>
           </div>
 
           {/* Floating Authentication Card */}
-          <div className="w-full max-w-md bg-white text-slate-900 rounded-2xl shadow-2xl shadow-black/80 p-6 sm:p-8 border border-slate-100/20 relative z-10 backdrop-blur-xl">
+          <div className="w-full max-w-md bg-white text-slate-900 rounded-2xl shadow-xl shadow-slate-200/80 p-6 sm:p-8 border border-slate-200 relative z-10">
             {/* Card Brand Header */}
             <div className="mb-6 text-center flex flex-col items-center">
               <Image
@@ -86,7 +86,7 @@ export function SignupForm() {
             </div>
 
             {submitted ? (
-              <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 text-xs text-emerald-950">
+              <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/80 p-5 text-xs text-emerald-950">
                 <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm">
                   <CheckCircle2 className="h-5 w-5 text-[#009A44]" />
                   <span>Request Received</span>
@@ -178,7 +178,7 @@ export function SignupForm() {
 
                 <button
                   type="submit"
-                  className="w-full mt-2 py-3 px-4 bg-gradient-to-r from-[#009A44] to-[#047857] hover:from-[#03833b] hover:to-[#036247] text-white font-bold text-sm rounded-xl shadow-lg shadow-[#009A44]/25 transition-all flex items-center justify-center gap-2 group active:scale-[0.99]"
+                  className="w-full mt-2 py-3 px-4 bg-gradient-to-r from-[#009A44] to-[#047857] hover:from-[#03833b] hover:to-[#036247] text-white font-bold text-sm rounded-xl shadow-md shadow-[#009A44]/20 transition-all flex items-center justify-center gap-2 group active:scale-[0.99]"
                 >
                   <span>Submit Access Request</span>
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -212,32 +212,32 @@ export function SignupForm() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="flex flex-col items-center text-center bg-[#0a1628]/60 border border-slate-800 rounded-xl p-5 hover:border-slate-700 transition-colors">
-            <div className="h-9 w-9 rounded-lg bg-[#009A44]/15 border border-[#009A44]/30 flex items-center justify-center text-emerald-400 mb-3">
+          <div className="flex flex-col items-center text-center bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-slate-300 transition-colors">
+            <div className="h-9 w-9 rounded-lg bg-[#009A44]/10 border border-[#009A44]/20 flex items-center justify-center text-[#009A44] mb-3">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <h4 className="text-sm font-bold text-white mb-1">Role-Based Access</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <h4 className="text-sm font-bold text-slate-900 mb-1">Role-Based Access</h4>
+            <p className="text-xs text-slate-600 leading-relaxed">
               Granular access control tailored specifically for Super Admin, Business Management, and Staff.
             </p>
           </div>
 
-          <div className="flex flex-col items-center text-center bg-[#0a1628]/60 border border-slate-800 rounded-xl p-5 hover:border-slate-700 transition-colors">
-            <div className="h-9 w-9 rounded-lg bg-[#FFC700]/15 border border-[#FFC700]/30 flex items-center justify-center text-[#FFC700] mb-3">
+          <div className="flex flex-col items-center text-center bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-slate-300 transition-colors">
+            <div className="h-9 w-9 rounded-lg bg-[#FFC700]/20 border border-[#FFC700]/40 flex items-center justify-center text-amber-700 mb-3">
               <BarChart3 className="h-5 w-5" />
             </div>
-            <h4 className="text-sm font-bold text-white mb-1">Live Palay Operations</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <h4 className="text-sm font-bold text-slate-900 mb-1">Live Palay Operations</h4>
+            <p className="text-xs text-slate-600 leading-relaxed">
               Real-time tracking of buying prices, wet vs. dry inventory weights, and drying facility logs.
             </p>
           </div>
 
-          <div className="flex flex-col items-center text-center bg-[#0a1628]/60 border border-slate-800 rounded-xl p-5 hover:border-slate-700 transition-colors">
-            <div className="h-9 w-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-3">
+          <div className="flex flex-col items-center text-center bg-white border border-slate-200 rounded-xl p-5 shadow-sm hover:border-slate-300 transition-colors">
+            <div className="h-9 w-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-[#009A44] mb-3">
               <Lock className="h-5 w-5" />
             </div>
-            <h4 className="text-sm font-bold text-white mb-1">Private Enterprise Portal</h4>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <h4 className="text-sm font-bold text-slate-900 mb-1">Private Enterprise Portal</h4>
+            <p className="text-xs text-slate-600 leading-relaxed">
               Restricted to internal trading staff and owner accounts. Public registrations require approval.
             </p>
           </div>
@@ -245,7 +245,7 @@ export function SignupForm() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-800/80 bg-[#070e18] py-4 px-6 text-center text-xs text-slate-500">
+      <footer className="border-t border-slate-200 bg-white py-4 px-6 text-center text-xs text-slate-500">
         © 2026 AgriVision Palay Trading System. All rights reserved.
       </footer>
     </div>

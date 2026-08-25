@@ -11,11 +11,11 @@ const UNASSIGNED_PALAY_BUYING_RECORDS = [
   { id: "PB-2026-0892", farmerName: "Barangay Co-op", bags: 450, weightKg: 22500, date: "2026-08-18" },
 ];
 
-const labelClass = "block text-sm font-semibold text-slate-700 mb-1.5";
+const labelClass = "block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5";
 const inputClass =
-  "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-sm focus:border-green-600 focus:outline-none focus:ring-1 focus:ring-green-600";
+  "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-base text-slate-900 dark:text-white shadow-sm focus:border-[#009A44] focus:outline-none focus:ring-1 focus:ring-[#009A44]";
 const buttonPrimary =
-  "rounded-lg bg-emerald-700 px-6 py-3 text-base font-bold text-white shadow hover:bg-emerald-800 transition";
+  "rounded-lg bg-[#009A44] dark:bg-emerald-600 px-6 py-3 text-base font-bold text-white shadow-sm hover:bg-[#008038] dark:hover:bg-emerald-500 transition-colors";
 
 const SAMPLE_SCHEDULES = [
   {
@@ -26,7 +26,7 @@ const SAMPLE_SCHEDULES = [
     preferredMethod: "MECHANICAL" as DryerMethod,
     customerOrSupplierName: "Mang Pedro (San Jose)",
     estimatedBags: 200,
-    priority: "SAME_DAY_WALK_IN",
+    priority: "SAME_DAY_WALK_IN" as const,
     notes: "Arrived at 8:30 AM via Truck ABC-1234",
   },
   {
@@ -37,7 +37,7 @@ const SAMPLE_SCHEDULES = [
     preferredMethod: "SOLAR" as DryerMethod,
     customerOrSupplierName: "PB-2026-0890 (Ramon Santos)",
     estimatedBags: 180,
-    priority: "ADVANCE_RESERVATION",
+    priority: "ADVANCE_RESERVATION" as const,
     notes: "Fresh harvest delivered today",
   },
 ];
@@ -107,8 +107,8 @@ export function DryingScheduleForm() {
   return (
     <div className="space-y-8">
       {/* SECTION 1: NEW QUEUE / RESERVATION FORM */}
-      <form onSubmit={handleAddSchedule} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 className="text-xl font-bold text-slate-900">Add Schedule or Walk-In Queue</h3>
+      <form onSubmit={handleAddSchedule} className="space-y-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Add Schedule or Walk-In Queue</h3>
 
         <div className="grid gap-5 sm:grid-cols-2">
           {/* Priority / Queue Type */}
@@ -118,9 +118,9 @@ export function DryingScheduleForm() {
               <button
                 type="button"
                 onClick={() => setPriority("SAME_DAY_WALK_IN")}
-                className={`rounded-lg border p-2.5 text-sm font-bold ${priority === "SAME_DAY_WALK_IN"
-                  ? "border-amber-600 bg-amber-50 text-amber-900"
-                  : "border-slate-300 bg-white text-slate-600"
+                className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${priority === "SAME_DAY_WALK_IN"
+                    ? "border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 dark:border-amber-700"
+                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   }`}
               >
                 Same-Day Walk-In
@@ -128,9 +128,9 @@ export function DryingScheduleForm() {
               <button
                 type="button"
                 onClick={() => setPriority("ADVANCE_RESERVATION")}
-                className={`rounded-lg border p-2.5 text-sm font-bold ${priority === "ADVANCE_RESERVATION"
-                  ? "border-blue-600 bg-blue-50 text-blue-900"
-                  : "border-slate-300 bg-white text-slate-600"
+                className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${priority === "ADVANCE_RESERVATION"
+                    ? "border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-300 dark:border-blue-700"
+                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   }`}
               >
                 Advance Booking
@@ -145,9 +145,9 @@ export function DryingScheduleForm() {
               <button
                 type="button"
                 onClick={() => setSourceType("DRYING_ONLY")}
-                className={`rounded-lg border p-2.5 text-sm font-bold ${sourceType === "DRYING_ONLY"
-                  ? "border-blue-600 bg-blue-50 text-blue-800"
-                  : "border-slate-300 bg-white text-slate-600"
+                className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${sourceType === "DRYING_ONLY"
+                    ? "border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 dark:border-blue-700"
+                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   }`}
               >
                 Drying Only
@@ -155,9 +155,9 @@ export function DryingScheduleForm() {
               <button
                 type="button"
                 onClick={() => setSourceType("PALAY_BUYING")}
-                className={`rounded-lg border p-2.5 text-sm font-bold ${sourceType === "PALAY_BUYING"
-                  ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                  : "border-slate-300 bg-white text-slate-600"
+                className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${sourceType === "PALAY_BUYING"
+                    ? "border-[#009A44] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-[#009A44] dark:text-emerald-300"
+                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   }`}
               >
                 Palay Buying
@@ -220,14 +220,13 @@ export function DryingScheduleForm() {
                     ))}
                   </select>
                 ) : (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-800">
+                  <div className="rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-sm text-amber-800 dark:text-amber-300">
                     No pending un-dried purchases found in Palay Buying.
                   </div>
                 )}
               </>
             )}
           </div>
-
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -273,18 +272,18 @@ export function DryingScheduleForm() {
       </form>
 
       {/* SECTION 2: ACTIVE QUEUE & RESERVATION LIST */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 className="mb-4 text-xl font-bold text-slate-900">Current Queue & Upcoming Reservations</h3>
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+        <h3 className="mb-4 text-xl font-bold text-slate-900 dark:text-white">Current Queue & Upcoming Reservations</h3>
 
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {schedules.map((item) => (
             <div key={item.id} className="flex flex-col gap-4 py-4 md:flex-row md:items-center md:justify-between">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded px-2.5 py-0.5 text-xs font-bold ${item.priority === "SAME_DAY_WALK_IN"
-                      ? "bg-amber-100 text-amber-900"
-                      : "bg-blue-100 text-blue-900"
+                        ? "bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                        : "bg-blue-100 dark:bg-blue-950/80 text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
                       }`}
                   >
                     {item.priority === "SAME_DAY_WALK_IN" ? "WALK-IN QUEUE" : "RESERVATION"}
@@ -292,18 +291,18 @@ export function DryingScheduleForm() {
 
                   <span
                     className={`rounded px-2.5 py-0.5 text-xs font-bold ${item.sourceType === "DRYING_ONLY"
-                      ? "bg-blue-100 text-blue-800"
-                      : "bg-emerald-100 text-emerald-800"
+                        ? "bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
+                        : "bg-emerald-100 dark:bg-emerald-950/80 text-[#009A44] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
                       }`}
                   >
                     {item.sourceType === "DRYING_ONLY" ? "Drying Only" : "Palay Buying"}
                   </span>
 
-                  <span className="text-xs font-medium text-slate-500">Date: {item.scheduledDate}</span>
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Date: {item.scheduledDate}</span>
                 </div>
 
-                <p className="text-base font-bold text-slate-900">{item.customerOrSupplierName}</p>
-                <p className="text-sm text-slate-600">
+                <p className="text-base font-bold text-slate-900 dark:text-white">{item.customerOrSupplierName}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   {item.estimatedBags} bags ({item.preferredMethod === "MECHANICAL" ? "Mechanical Dryer" : "Solar Ground"}) —{" "}
                   <span className="italic">{item.notes || "No extra notes"}</span>
                 </p>
@@ -313,7 +312,7 @@ export function DryingScheduleForm() {
                 <button
                   type="button"
                   onClick={() => handleConvertToLive(item)}
-                  className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-emerald-800 transition"
+                  className="rounded-xl bg-[#009A44] dark:bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow hover:bg-[#008038] dark:hover:bg-emerald-500 transition-colors"
                 >
                   Load into Dryer →
                 </button>

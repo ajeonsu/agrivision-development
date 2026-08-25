@@ -1,245 +1,260 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
-import { buttonPrimary, cardClass, inputClass, labelClass } from "@/components/ui/classes";
-import { TRUCK_PRESETS } from "@/lib/operations/trucksAndMoisture";
-import { getCurrentSeason, SEASON_OPTIONS } from "@/lib/utils/season";
-import { Truck } from "lucide-react";
-import { useToast } from "@/components/ui/Toast";
+import { useState } from "react";
+import { Truck, Save } from "lucide-react";
 
-export function ProcurementForm() {
-  const router = useRouter();
-  const toast = useToast();
-  const [error, setError] = useState<string | null>(null);
-  const [selectedTruck, setSelectedTruck] = useState<string>("elf");
-  const [bags, setBags] = useState<string>("");
-  const [weightKg, setWeightKg] = useState<string>("");
-  const [pricePerKg, setPricePerKg] = useState<string>("");
-  const [season, setSeason] = useState<string>(getCurrentSeason());
+interface TruckCapacityOption {
+  id: string;
+  label: string;
+  capacity: string;
+  suggestion: string;
+  targetRange: string;
+}
 
-  const numWeight = Number(weightKg) || 0;
-  const numPrice = Number(pricePerKg) || 0;
-  const totalAmount = numWeight * numPrice;
-  const hasValidInputs = numWeight > 0 && numPrice > 0;
+const TRUCK_OPTIONS: TruckCapacityOption[] = [
+  {
+    id: "elf",
+    label: "Elf Truck",
+    capacity: "Capacity: 120 – 150 bags",
+    suggestion: "Suggested for Elf Truck: 120–150",
+    targetRange: "Target for Elf Truck: 120–150 bags",
+  },
+  {
+    id: "forward",
+    label: "Forward Truck",
+    capacity: "Capacity: ~250 bags",
+    suggestion: "Suggested for Forward Truck: ~250",
+    targetRange: "Target for Forward Truck: ~250 bags",
+  },
+  {
+    id: "10wheeler",
+    label: "10-Wheeler Truck",
+    capacity: "Capacity: ~500 bags",
+    suggestion: "Suggested for 10-Wheeler Truck: ~500",
+    targetRange: "Target for 10-Wheeler Truck: ~500 bags",
+  },
+];
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    const formElement = e.currentTarget;
-    const form = new FormData(formElement);
-    const body = Object.fromEntries(form.entries());
+export function PalayBuyingForm() {
+  const [selectedTruck, setSelectedTruck] = useState("elf");
+  const [truckPlate, setTruckPlate] = useState("");
+  const [dateProcured, setDateProcured] = useState(new Date().toISOString().split("T")[0]);
+  const [farmerName, setFarmerName] = useState("");
+  const [contactNumber, setContactNumber] = useState("");
+  const [palayVariety, setPalayVariety] = useState("RC 222");
+  const [noOfBags, setNoOfBags] = useState("");
+  const [weightKg, setWeightKg] = useState("");
+  const [moistureContent, setMoistureContent] = useState("");
+  const [buyingUnitPrice, setBuyingUnitPrice] = useState("");
 
-    const res = await fetch("/api/procurement", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+  // Get active truck object
+  const activeTruck = TRUCK_OPTIONS.find((t) => t.id === selectedTruck) || TRUCK_OPTIONS[0];
 
-    if (!res.ok) {
-      const json = await res.json();
-      const errorMsg = json.error?.fieldErrors ? "Validation failed." : json.error ?? "Save failed.";
-      setError(errorMsg);
-      toast.error(errorMsg);
-      return;
-    }
-
-    toast.success(`Palay Buying Record Saved! Total: ₱${totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}`);
-    formElement.reset();
-    setBags("");
-    setWeightKg("");
-    setPricePerKg("");
-    setSeason(getCurrentSeason());
-    router.push("/procurement");
-  }
-
-  const activePreset = TRUCK_PRESETS[selectedTruck];
+  const weight = Number(weightKg) || 0;
+  const unitPrice = Number(buyingUnitPrice) || 0;
+  const totalAmount = weight * unitPrice;
 
   return (
-    <form onSubmit={onSubmit} className={`${cardClass} space-y-5 border-emerald-200 bg-emerald-50/20`}>
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-emerald-100 pb-3">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden p-6 space-y-6">
+      {/* Form Header */}
+      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
         <div>
-          <h2 className="text-xl font-bold text-emerald-950">Palay Buying Form</h2>
-          <p className="text-sm text-slate-600">Record incoming palay purchased from farmers</p>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            Palay Buying Form
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Record incoming palay purchased from farmers
+          </p>
         </div>
-        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 uppercase">
-          Buying Form
+        <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/80 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#009A44] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+          BUYING FORM
         </span>
       </div>
 
-      {/* Truck Capacity Presets */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <label className={`${labelClass} mb-2 block`}>Select Truck Capacity</label>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {Object.values(TRUCK_PRESETS).map((preset) => (
-            <button
-              type="button"
-              key={preset.id}
-              onClick={() => setSelectedTruck(preset.id)}
-              className={`flex flex-col items-start rounded-lg border p-3 text-left transition ${selectedTruck === preset.id
-                ? "border-emerald-600 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-600/20"
-                : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                }`}
-            >
-              <div className="flex items-center gap-2 font-bold text-base">
-                <Truck className="h-5 w-5 text-emerald-700" />
-                <span>{preset.name}</span>
-              </div>
-              <span className="mt-1 text-sm text-slate-600 font-semibold">{preset.description}</span>
-            </button>
-          ))}
+      {/* Select Truck Capacity */}
+      <div className="space-y-2">
+        <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+          SELECT TRUCK CAPACITY
+        </label>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {TRUCK_OPTIONS.map((truck) => {
+            const isSelected = selectedTruck === truck.id;
+            return (
+              <button
+                key={truck.id}
+                type="button"
+                onClick={() => setSelectedTruck(truck.id)}
+                className={`flex flex-col text-left p-3.5 rounded-xl border transition-all ${isSelected
+                  ? "border-[#009A44] bg-emerald-50/50 dark:bg-emerald-950/30 ring-1 ring-[#009A44]"
+                  : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Truck className={`h-4 w-4 ${isSelected ? "text-[#009A44]" : "text-slate-500"}`} />
+                  <span className="text-sm font-bold text-slate-900 dark:text-white">
+                    {truck.label}
+                  </span>
+                </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {truck.capacity}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Form Fields Grid */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <label className={labelClass}>
-            Truck Plate Number <span className="text-red-500">*</span>
+      {/* Main Input Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {/* Truck Plate Number */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            TRUCK PLATE NUMBER <span className="text-rose-500">*</span>
           </label>
           <input
-            name="truck_plate"
-            required
-            placeholder="e.g. ABC-1234"
-            className={`${inputClass} uppercase font-mono font-bold text-lg`}
+            type="text"
+            placeholder="E.G. ABC-1234"
+            value={truckPlate}
+            onChange={(e) => setTruckPlate(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 uppercase"
           />
         </div>
 
-        <div>
-          <label className={labelClass}>
-            Date Procured <span className="text-red-500">*</span>
+        {/* Date Procured */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            DATE PROCURED <span className="text-rose-500">*</span>
           </label>
           <input
-            name="procured_at"
             type="date"
-            defaultValue={new Date().toISOString().slice(0, 10)}
-            required
-            className={inputClass}
+            value={dateProcured}
+            onChange={(e) => setDateProcured(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
           />
         </div>
 
-        <div>
-          <label className={labelClass}>
-            Farmer / Seller Name <span className="text-red-500">*</span>
-          </label>
-          <input name="farmer_name" required placeholder="Juan Dela Cruz" className={inputClass} />
-        </div>
-
-        <div>
-          <label className={labelClass}>Contact Number</label>
-          <input name="farmer_contact" placeholder="0917..." className={inputClass} />
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            Palay Variety <span className="text-red-500">*</span>
-          </label>
-          <input name="variety" required defaultValue="RC 222" placeholder="e.g. RC 222 / Tubigan" className={inputClass} />
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            No. of Bags <span className="text-red-500">*</span>
+        {/* Farmer Name */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            FARMER / SELLER NAME <span className="text-rose-500">*</span>
           </label>
           <input
-            name="bags"
-            type="number"
-            required
-            value={bags}
-            onChange={(e) => setBags(e.target.value)}
-            placeholder={`Suggested for ${activePreset.name}: ${activePreset.minBags}-${activePreset.maxBags}`}
-            className={inputClass}
+            type="text"
+            placeholder="JUAN DELA CRUZ"
+            value={farmerName}
+            onChange={(e) => setFarmerName(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 uppercase"
           />
-          {activePreset && (
-            <p className="mt-1 text-xs text-slate-500 font-medium">
-              Target for {activePreset.name}: {activePreset.minBags}–{activePreset.maxBags} bags
-            </p>
-          )}
         </div>
 
-        <div>
-          <label className={labelClass}>
-            Total Weight / Truckscale (kg) <span className="text-red-500">*</span>
+        {/* Contact Number */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            CONTACT NUMBER
           </label>
           <input
-            name="weight_kg"
+            type="text"
+            placeholder="09123456789"
+            value={contactNumber}
+            onChange={(e) => setContactNumber(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        {/* Palay Variety */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            PALAY VARIETY <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="text"
+            placeholder="RC 222"
+            value={palayVariety}
+            onChange={(e) => setPalayVariety(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 uppercase"
+          />
+        </div>
+
+        {/* Dynamic No. of Bags Input */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            NO. OF BAGS <span className="text-rose-500">*</span>
+          </label>
+          <input
             type="number"
-            step="0.01"
-            required
+            placeholder={activeTruck.suggestion.toUpperCase()}
+            value={noOfBags}
+            onChange={(e) => setNoOfBags(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+          />
+          <p className="text-[11px] font-semibold text-[#009A44] dark:text-emerald-400 mt-1">
+            {activeTruck.targetRange}
+          </p>
+        </div>
+
+        {/* Total Weight */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            TOTAL WEIGHT / TRUCKSCALE (KG) <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="number"
+            placeholder="E.G. 7500"
             value={weightKg}
             onChange={(e) => setWeightKg(e.target.value)}
-            placeholder="e.g. 7500"
-            className={`${inputClass} font-bold text-lg`}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
           />
         </div>
 
-        <div>
-          <label className={labelClass}>Moisture Content (MC %)</label>
-          <input
-            name="moisture_percent"
-            type="number"
-            step="0.1"
-            placeholder="e.g. 24.5"
-            className={inputClass}
-          />
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            Price per kg (₱) <span className="text-red-500">*</span>
+        {/* Moisture Content */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            MOISTURE CONTENT (MC %)
           </label>
           <input
-            name="price_per_kg"
             type="number"
-            step="0.01"
-            required
-            value={pricePerKg}
-            onChange={(e) => setPricePerKg(e.target.value)}
-            placeholder="e.g. 21.50"
-            className={`${inputClass} font-bold text-lg`}
+            step="0.1"
+            placeholder="E.G. 14.0"
+            value={moistureContent}
+            onChange={(e) => setMoistureContent(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
           />
         </div>
 
-        <div>
-          <label className={labelClass}>Season</label>
-          <select
-            name="season"
-            value={season}
-            onChange={(e) => setSeason(e.target.value)}
-            className={inputClass}
-          >
-            {SEASON_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
-          </select>
+        {/* Buying Unit Price */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            BUYING PRICE (₱/KG) <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            placeholder="E.G. 22.00"
+            value={buyingUnitPrice}
+            onChange={(e) => setBuyingUnitPrice(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        {/* Total Amount Box */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            TOTAL AMOUNT (CALCULATED)
+          </label>
+          <div className="w-full h-11 px-3.5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/40 dark:bg-emerald-950/20 text-[#009A44] dark:text-emerald-400 font-extrabold text-base">
+            <span>TOTAL:</span>
+            <span>₱{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+          </div>
         </div>
       </div>
 
-      {/* Total Calculation Display */}
-      <div className="rounded-xl border border-emerald-300 bg-emerald-100/60 p-4 flex items-center justify-between">
-        <div>
-          <p className="text-xs uppercase font-bold tracking-wider text-emerald-900">Total Buying Amount</p>
-          <p className="text-2xl font-black text-emerald-950">
-            ₱{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-        </div>
-        {hasValidInputs && (
-          <p className="text-sm font-semibold text-emerald-800">
-            {numWeight.toLocaleString()} kg × ₱{numPrice.toFixed(2)}
-          </p>
-        )}
-      </div>
-
-      {error ? (
-        <p className="text-base font-bold text-red-600 bg-red-50 p-3 rounded-lg border border-red-200">{error}</p>
-      ) : null}
-
-      <button type="submit" className={`${buttonPrimary} w-full text-lg py-3.5`}>
-        Save Palay Buying Record
+      <button
+        type="button"
+        className="w-full h-12 rounded-xl bg-[#009A44] hover:bg-emerald-700 text-white text-sm font-bold transition-colors shadow-sm flex items-center justify-center gap-2 uppercase tracking-wider"
+      >
+        <Save className="h-4 w-4" />
+        Save Palay Buying Record →
       </button>
-    </form>
+    </div>
   );
 }

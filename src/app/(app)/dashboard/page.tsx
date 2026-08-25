@@ -26,8 +26,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { UserRole } from "@/types/database";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { DashboardCalendar } from "@/components/dashboard/DashboardCalendar";
 
-// ── Cube icon tiles ────────────────────────────────────────────
 const allTiles: {
   href: string;
   label: string;
@@ -39,84 +40,84 @@ const allTiles: {
   description: string;
   roles: UserRole[];
 }[] = [
-  {
-    href: "/procurement",
-    label: "Palay Buying",
-    icon: ShoppingBag,
-    color: "text-emerald-700",
-    bg: "bg-gradient-to-br from-emerald-50 to-emerald-100/60",
-    ring: "ring-1 ring-emerald-200 hover:ring-emerald-400",
-    iconRing: "bg-emerald-100 ring-1 ring-emerald-200",
-    description: "Record incoming palay from farmers",
-    roles: ["super_admin", "staff", "business_management"],
-  },
-  {
-    href: "/sales",
-    label: "Palay Selling",
-    icon: Tag,
-    color: "text-blue-700",
-    bg: "bg-gradient-to-br from-blue-50 to-blue-100/60",
-    ring: "ring-1 ring-blue-200 hover:ring-blue-400",
-    iconRing: "bg-blue-100 ring-1 ring-blue-200",
-    description: "Record sales & track profit/loss",
-    roles: ["super_admin", "staff", "business_management"],
-  },
-  {
-    href: "/drying",
-    label: "Dryer Monitor",
-    icon: CalendarDays,
-    color: "text-amber-700",
-    bg: "bg-gradient-to-br from-amber-50 to-amber-100/60",
-    ring: "ring-1 ring-amber-200 hover:ring-amber-400",
-    iconRing: "bg-amber-100 ring-1 ring-amber-200",
-    description: "Dryer logs & scheduling calendar",
-    roles: ["super_admin", "staff", "business_management"],
-  },
-  {
-    href: "/resources",
-    label: "Resources & Costs",
-    icon: Wrench,
-    color: "text-orange-700",
-    bg: "bg-gradient-to-br from-orange-50 to-orange-100/60",
-    ring: "ring-1 ring-orange-200 hover:ring-orange-400",
-    iconRing: "bg-orange-100 ring-1 ring-orange-200",
-    description: "Machines, workers, vehicles & expenses",
-    roles: ["super_admin", "staff", "business_management"],
-  },
-  {
-    href: "/analytics",
-    label: "Analytics",
-    icon: LineChart,
-    color: "text-cyan-700",
-    bg: "bg-gradient-to-br from-cyan-50 to-cyan-100/60",
-    ring: "ring-1 ring-cyan-200 hover:ring-cyan-400",
-    iconRing: "bg-cyan-100 ring-1 ring-cyan-200",
-    description: "Trends, forecasts & insights",
-    roles: ["super_admin", "business_management"],
-  },
-  {
-    href: "/reports",
-    label: "Reports & PDFs",
-    icon: FileBarChart,
-    color: "text-slate-700",
-    bg: "bg-gradient-to-br from-slate-50 to-slate-100/60",
-    ring: "ring-1 ring-slate-200 hover:ring-slate-400",
-    iconRing: "bg-slate-100 ring-1 ring-slate-200",
-    description: "Generate & export reports",
-    roles: ["super_admin", "business_management"],
-  },
-  {
-    href: "/users",
-    label: "User Management",
-    icon: Users,
-    color: "text-indigo-700",
-    bg: "bg-gradient-to-br from-indigo-50 to-indigo-100/60",
-    ring: "ring-1 ring-indigo-200 hover:ring-indigo-400",
-    iconRing: "bg-indigo-100 ring-1 ring-indigo-200",
-    description: "Manage staff accounts & roles",
-    roles: ["super_admin"],
-  },
-];
+    {
+      href: "/procurement",
+      label: "Palay Buying",
+      icon: ShoppingBag,
+      color: "text-[#009A44] dark:text-emerald-400",
+      bg: "bg-emerald-50/80 dark:bg-emerald-950/30",
+      ring: "ring-1 ring-emerald-200/80 dark:ring-emerald-800/50 hover:ring-emerald-400 dark:hover:ring-emerald-600",
+      iconRing: "bg-emerald-100 dark:bg-emerald-900/50 ring-1 ring-emerald-200 dark:ring-emerald-800/60",
+      description: "Record incoming palay from farmers",
+      roles: ["super_admin", "staff", "business_management"],
+    },
+    {
+      href: "/sales",
+      label: "Palay Selling",
+      icon: Tag,
+      color: "text-blue-700 dark:text-blue-400",
+      bg: "bg-blue-50/80 dark:bg-blue-950/30",
+      ring: "ring-1 ring-blue-200/80 dark:ring-blue-800/50 hover:ring-blue-400 dark:hover:ring-blue-600",
+      iconRing: "bg-blue-100 dark:bg-blue-900/50 ring-1 ring-blue-200 dark:ring-blue-800/60",
+      description: "Record sales & track profit/loss",
+      roles: ["super_admin", "staff", "business_management"],
+    },
+    {
+      href: "/drying",
+      label: "Dryer Monitor",
+      icon: CalendarDays,
+      color: "text-amber-700 dark:text-amber-400",
+      bg: "bg-amber-50/80 dark:bg-amber-950/30",
+      ring: "ring-1 ring-amber-200/80 dark:ring-amber-800/50 hover:ring-amber-400 dark:hover:ring-amber-600",
+      iconRing: "bg-amber-100 dark:bg-amber-900/50 ring-1 ring-amber-200 dark:ring-amber-800/60",
+      description: "Dryer logs & scheduling calendar",
+      roles: ["super_admin", "staff", "business_management"],
+    },
+    {
+      href: "/resources",
+      label: "Resources & Costs",
+      icon: Wrench,
+      color: "text-orange-700 dark:text-orange-400",
+      bg: "bg-orange-50/80 dark:bg-orange-950/30",
+      ring: "ring-1 ring-orange-200/80 dark:ring-orange-800/50 hover:ring-orange-400 dark:hover:ring-orange-600",
+      iconRing: "bg-orange-100 dark:bg-orange-900/50 ring-1 ring-orange-200 dark:ring-orange-800/60",
+      description: "Machines, workers, vehicles & expenses",
+      roles: ["super_admin", "staff", "business_management"],
+    },
+    {
+      href: "/analytics",
+      label: "Analytics",
+      icon: LineChart,
+      color: "text-cyan-700 dark:text-cyan-400",
+      bg: "bg-cyan-50/80 dark:bg-cyan-950/30",
+      ring: "ring-1 ring-cyan-200/80 dark:ring-cyan-800/50 hover:ring-cyan-400 dark:hover:ring-cyan-600",
+      iconRing: "bg-cyan-100 dark:bg-cyan-900/50 ring-1 ring-cyan-200 dark:ring-cyan-800/60",
+      description: "Trends, forecasts & insights",
+      roles: ["super_admin", "business_management"],
+    },
+    {
+      href: "/reports",
+      label: "Reports & PDFs",
+      icon: FileBarChart,
+      color: "text-slate-700 dark:text-slate-300",
+      bg: "bg-slate-50/80 dark:bg-slate-800/40",
+      ring: "ring-1 ring-slate-200/80 dark:ring-slate-700 hover:ring-slate-400 dark:hover:ring-slate-500",
+      iconRing: "bg-slate-100 dark:bg-slate-800 ring-1 ring-slate-200 dark:ring-slate-700",
+      description: "Generate & export reports",
+      roles: ["super_admin", "business_management"],
+    },
+    {
+      href: "/users",
+      label: "User Management",
+      icon: Users,
+      color: "text-indigo-700 dark:text-indigo-400",
+      bg: "bg-indigo-50/80 dark:bg-indigo-950/30",
+      ring: "ring-1 ring-indigo-200/80 dark:ring-indigo-800/50 hover:ring-indigo-400 dark:hover:ring-indigo-600",
+      iconRing: "bg-indigo-100 dark:bg-indigo-900/50 ring-1 ring-indigo-200 dark:ring-indigo-800/60",
+      description: "Manage staff accounts & roles",
+      roles: ["super_admin"],
+    },
+  ];
 
 export default async function DashboardPage() {
   const year = new Date().getFullYear();
@@ -170,13 +171,12 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* ── HEADER ─────────────────────────────────────────────── */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+          <h1 className="text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
             {greeting}, {firstName} 👋
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
             {now.toLocaleDateString("en-PH", {
               weekday: "long",
               year: "numeric",
@@ -185,18 +185,22 @@ export default async function DashboardPage() {
             })}
           </p>
         </div>
-        {/* Desktop-only KPI summary badge */}
-        <div className="hidden items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 md:flex">
-          <Flame className="h-4 w-4 text-emerald-600" />
-          <span className="text-sm font-semibold text-emerald-800">
-            {data.batchTotal} Active Batches
-          </span>
+
+        {/* Right side controls: Toggle Button + Active Batches */}
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+
+          <div className="hidden items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/80 px-4 py-2 dark:border-emerald-800/60 dark:bg-emerald-950/40 md:flex">
+            <Flame className="h-4 w-4 text-[#009A44] dark:text-emerald-400" />
+            <span className="text-sm font-semibold text-[#009A44] dark:text-emerald-300">
+              {data.batchTotal} Active Batches
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* ── QUICK ACCESS CUBE TILES (always visible) ──────────── */}
       <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-500">
+        <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           Quick Access
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -209,14 +213,14 @@ export default async function DashboardPage() {
                 className={`group flex flex-col items-center rounded-2xl p-5 text-center shadow-sm transition-all duration-200 hover:scale-[1.02] hover:shadow-md active:scale-[0.97] ${tile.bg} ${tile.ring}`}
               >
                 <div
-                  className={`mb-3 flex h-13 w-13 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105 ${tile.iconRing}`}
+                  className={`mb-3 flex h-12 w-12 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105 ${tile.iconRing}`}
                 >
-                  <Icon className={`h-7 w-7 ${tile.color}`} />
+                  <Icon className={`h-6 w-6 ${tile.color}`} />
                 </div>
                 <p className={`text-sm font-bold leading-tight ${tile.color}`}>
                   {tile.label}
                 </p>
-                <p className="mt-1 text-xs leading-snug text-slate-500">
+                <p className="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-400">
                   {tile.description}
                 </p>
               </Link>
@@ -225,18 +229,9 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      {/* ══════════════════════════════════════════════════════════
-          DESKTOP-ONLY SECTION — KPI cards, charts, schedule
-          Hidden on mobile (md:block)
-         ══════════════════════════════════════════════════════════ */}
-      {/* ══════════════════════════════════════════════════════════
-          DESKTOP-ONLY SECTION — KPI cards, charts, schedule
-          Hidden on mobile (md:block)
-         ══════════════════════════════════════════════════════════ */}
       <div className="hidden space-y-6 md:block">
-        {/* ── KPI CARDS ─────────────────────────────────────────── */}
         <section>
-          <h2 className="mb-3 text-sm font-bold text-slate-800">
+          <h2 className="mb-3 text-sm font-bold text-slate-800 dark:text-slate-200">
             Year-to-Date Overview ({year})
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -305,7 +300,6 @@ export default async function DashboardPage() {
           </div>
         </section>
 
-        {/* ── CHARTS ────────────────────────────────────────────── */}
         <section>
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2">
@@ -319,6 +313,7 @@ export default async function DashboardPage() {
           </div>
         </section>
 
+        {/* Calendar and Rotational Tasks Section */}
         <section>
           <div className="grid gap-4 lg:grid-cols-3">
             {role !== "staff" && (
@@ -327,115 +322,9 @@ export default async function DashboardPage() {
               </div>
             )}
 
-            {/* Today's Schedule */}
-            <div className={role === "staff" ? "lg:col-span-3" : "cardClass"}>
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Today&apos;s Schedule & Rotational Tasks
-                </h3>
-                <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">
-                  {scheduleItems.length} activities
-                </span>
-              </div>
-              <ul className="space-y-3">
-                {scheduleItems.length === 0 ? (
-                  <li className="text-sm text-slate-500">No schedules for today.</li>
-                ) : (
-                  scheduleItems.map((item, i) => (
-                    <li
-                      key={i}
-                      className="rounded-lg border border-slate-100 bg-slate-50/80 p-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">
-                            {item.title}
-                          </p>
-                          <p className="text-xs text-slate-500">{item.time}</p>
-                          <p className="mt-1 text-xs text-slate-600">{item.detail}</p>
-                        </div>
-                        <StatusBadge status={item.status} />
-                      </div>
-                    </li>
-                  ))
-                )}
-              </ul>
-              <Link
-                href="/drying"
-                className="mt-4 block text-center text-xs font-semibold text-emerald-700 hover:text-emerald-900"
-              >
-                View Dryer Schedule →
-              </Link>
+            <div className={role === "staff" ? "lg:col-span-3" : "lg:col-span-1"}>
+              <DashboardCalendar items={scheduleItems} />
             </div>
-          </div>
-        </section>
-
-        {/* ── BOTTOM STAT CARDS ─────────────────────────────────── */}
-        <section>
-          <div className="grid gap-4 sm:grid-cols-3">
-            {role === "staff" ? (
-              <>
-                <div className={cardClass}>
-                  <div className="flex items-center gap-3">
-                    <Wheat className="h-8 w-8 text-emerald-500" />
-                    <div>
-                      <p className="text-xs text-slate-500">Volume Procured</p>
-                      <p className="text-lg font-bold">{kg(data.report.procurement.total_kg)}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className={cardClass}>
-                  <div className="flex items-center gap-3">
-                    <Calendar className="h-8 w-8 text-blue-500" />
-                    <div>
-                      <p className="text-xs text-slate-500">Scheduled Today</p>
-                      <p className="text-lg font-bold">{scheduleItems.length} services</p>
-                    </div>
-                  </div>
-                </div>
-                <div className={cardClass}>
-                  <div className="flex items-center gap-3">
-                    <Flame className="h-8 w-8 text-violet-500" />
-                    <div>
-                      <p className="text-xs text-slate-500">Active Batches</p>
-                      <p className="text-lg font-bold">{data.batchTotal} batches</p>
-                    </div>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className={cardClass}>
-                  <div className="flex items-center gap-3">
-                    <TrendingUp className="h-8 w-8 text-amber-500" />
-                    <div>
-                      <p className="text-xs text-slate-500">Net Estimate (YTD)</p>
-                      <p className="text-lg font-bold">
-                        {peso(data.report.net_estimate)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className={cardClass}>
-                  <div className="flex items-center gap-3">
-                    <Calendar className="h-8 w-8 text-blue-500" />
-                    <div>
-                      <p className="text-xs text-slate-500">Scheduled Today</p>
-                      <p className="text-lg font-bold">{scheduleItems.length} services</p>
-                    </div>
-                  </div>
-                </div>
-                <div className={cardClass}>
-                  <div className="flex items-center gap-3">
-                    <Wheat className="h-8 w-8 text-violet-500" />
-                    <div>
-                      <p className="text-xs text-slate-500">Active Batches</p>
-                      <p className="text-lg font-bold">{data.batchTotal} batches</p>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
           </div>
         </section>
       </div>

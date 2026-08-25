@@ -1,61 +1,94 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
-import { createSale } from "@/lib/actions/records";
-import { cardClass, buttonPrimary, inputClass, labelClass } from "@/components/ui/classes";
-import { getCurrentSeason, SEASON_OPTIONS } from "@/lib/utils/season";
+import { useState, useEffect } from "react";
+import { Calculator, Tag, TrendingUp, TrendingDown, Save, Loader2 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import type { Procurement } from "@/types/database";
-import { TrendingUp, TrendingDown, Receipt, Calculator } from "lucide-react";
-import { BuyingRecordCombobox } from "./BuyingRecordComboBox";
-import { useToast } from "@/components/ui/Toast";
 
-export function PalaySellingForm({ initialBuyingRecords }: { initialBuyingRecords?: Procurement[] }) {
-  const router = useRouter();
-  const toast = useToast();
-  const [error, setError] = useState<string | null>(null);
-  const [buyingList, setBuyingList] = useState<Procurement[]>(initialBuyingRecords ?? []);
-  const [selectedBuyingId, setSelectedBuyingId] = useState<string>("");
+interface PalaySellingFormProps {
+  initialBuyingRecords?: Procurement[];
+}
 
-  // Selling fields
-  const [truckPlate, setTruckPlate] = useState<string>("");
-  const [buyerName, setBuyerName] = useState<string>("");
-  const [bags, setBags] = useState<string>("");
+export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingFormProps) {
+  const supabase = createClient();
+
+  // Form State
+  const [selectedRecordId, setSelectedRecordId] = useState<string>("");
+  const [palayVariety, setPalayVariety] = useState("");
+  const [noOfBags, setNoOfBags] = useState<string>("");
   const [weightKg, setWeightKg] = useState<string>("");
-  const [unitPrice, setUnitPrice] = useState<string>("");
-  const [season, setSeason] = useState<string>(getCurrentSeason());
+  const [moistureContent, setMoistureContent] = useState<string>("");
+  const [sellingUnitPrice, setSellingUnitPrice] = useState<string>("");
+  const [season, setSeason] = useState("2026 Wet Season");
 
-  // Process Expenses fields
-  const [moveNgTao, setMoveNgTao] = useState<string>("");
+  // Operational Expenses State
+  const [laborExpense, setLaborExpense] = useState<string>("");
   const [dryingFee, setDryingFee] = useState<string>("");
+  const [isAutoFetchedDrying, setIsAutoFetchedDrying] = useState<boolean>(false);
+  const [isFetchingDrying, setIsFetchingDrying] = useState<boolean>(false);
   const [foodExpense, setFoodExpense] = useState<string>("");
   const [truckingExpense, setTruckingExpense] = useState<string>("");
   const [dieselExpense, setDieselExpense] = useState<string>("");
   const [driverFee, setDriverFee] = useState<string>("");
   const [otherExpenses, setOtherExpenses] = useState<string>("");
 
-  useEffect(() => {
-    if (!initialBuyingRecords) {
-      fetch("/api/procurement?unsold_only=true")
-        .then((res) => res.json())
-        .then((json) => {
-          if (json.data) setBuyingList(json.data);
-        })
-        .catch(() => { });
+  // Submit State
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  // Auto-fetch drying fee when buying record selection changes
+  const handleSelectBuyingRecord = async (id: string) => {
+    setSelectedRecordId(id);
+    setIsAutoFetchedDrying(false);
+
+    const rec = initialBuyingRecords.find((r) => r.id === id);
+    if (!rec) {
+      setPalayVariety("");
+      setWeightKg("");
+      setNoOfBags("");
+      setDryingFee("");
+      return;
     }
-  }, [initialBuyingRecords]);
 
-  const selectedBuying = buyingList.find((b) => b.id === selectedBuyingId);
+    // Pre-fill basic procurement details
+    setPalayVariety(rec.variety || "");
+    setWeightKg(String(rec.weight_kg || ""));
+    setNoOfBags(rec.bags ? String(rec.bags) : "");
 
-  // Computations
-  const numWeight = Number(weightKg) || 0;
-  const numPrice = Number(unitPrice) || 0;
-  const grossSale = numWeight * numPrice;
+    // Fetch drying cost from transactions table linked by procurement_id or batch_id
+    setIsFetchingDrying(true);
+    try {
+      const { data: dryingTx } = await supabase
+        .from("transactions")
+        .select("drying_cost")
+        .eq("transaction_type", "drying")
+        .or(`procurement_id.eq.${rec.id}${rec.batch_id ? `,batch_id.eq.${rec.batch_id}` : ""}`)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-  const buyingCost = selectedBuying ? Number(selectedBuying.total_amount) : 0;
+      if (dryingTx && dryingTx.drying_cost !== null) {
+        setDryingFee(String(dryingTx.drying_cost));
+        setIsAutoFetchedDrying(true);
+      } else {
+        // Fallback: Default to 0 if no drying operation recorded (e.g., fresh palay)
+        setDryingFee("0");
+        setIsAutoFetchedDrying(false);
+      }
+    } catch (err) {
+      console.error("Failed to fetch drying operation cost:", err);
+      setDryingFee("0");
+    } finally {
+      setIsFetchingDrying(false);
+    }
+  };
 
-  const sumExpenses =
-    (Number(moveNgTao) || 0) +
+  // Calculations
+  const weight = Number(weightKg) || 0;
+  const unitPrice = Number(sellingUnitPrice) || 0;
+  const grossSellingAmount = weight * unitPrice;
+
+  const totalProcessExpenses =
+    (Number(laborExpense) || 0) +
     (Number(dryingFee) || 0) +
     (Number(foodExpense) || 0) +
     (Number(truckingExpense) || 0) +
@@ -63,354 +96,384 @@ export function PalaySellingForm({ initialBuyingRecords }: { initialBuyingRecord
     (Number(driverFee) || 0) +
     (Number(otherExpenses) || 0);
 
-  const totalCostBasis = buyingCost + sumExpenses;
-  const netProfit = grossSale - totalCostBasis;
-  const isProfit = netProfit >= 0;
+  const selectedBuyingRecord = initialBuyingRecords.find((r) => r.id === selectedRecordId);
+  const buyingCost = selectedBuyingRecord
+    ? Number(selectedBuyingRecord.total_amount ?? selectedBuyingRecord.weight_kg * selectedBuyingRecord.price_per_kg)
+    : 0;
 
-  function handleSelectBuying(id: string) {
-    setSelectedBuyingId(id);
-    const found = buyingList.find((b) => b.id === id);
-    if (found) {
-      if (!bags && found.bags) setBags(String(found.bags));
-      if (!weightKg) setWeightKg(String(found.weight_kg));
-      if (!truckPlate && found.truck_plate) setTruckPlate(found.truck_plate);
+  const netTally = grossSellingAmount - buyingCost - totalProcessExpenses;
+  const isProfit = netTally >= 0;
+
+  // Submit Handler
+  const handleSubmitSale = async () => {
+    if (!selectedRecordId || !sellingUnitPrice || weight <= 0) {
+      alert("Please complete required fields (Buying Record, Total Weight, and Unit Price).");
+      return;
     }
-  }
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    const formElement = e.currentTarget;
-    const form = new FormData(formElement);
+    setIsSubmitting(true);
     try {
-      await createSale(form);
-      toast.success(
-        `Palay Selling Record Saved! ${isProfit ? "Net Profit" : "Loss"}: ₱${Math.abs(netProfit).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-      );
-      formElement.reset();
-      setSelectedBuyingId("");
-      setBags("");
-      setWeightKg("");
-      setUnitPrice("");
-      setTruckPlate("");
-      setMoveNgTao("");
-      setDryingFee("");
-      setFoodExpense("");
-      setTruckingExpense("");
-      setDieselExpense("");
-      setDriverFee("");
-      setOtherExpenses("");
-      setSeason(getCurrentSeason());
-      router.refresh();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Save failed.";
-      setError(msg);
-      toast.error(msg);
+      const rec = initialBuyingRecords.find((r) => r.id === selectedRecordId);
+
+      // 1. Insert transaction record
+      const { error: txError } = await supabase.from("transactions").insert({
+        procurement_id: selectedRecordId,
+        batch_id: rec?.batch_id || null,
+        transaction_type: "sale",
+        bags: Number(noOfBags) || 0,
+        weight_kg: weight,
+        unit_price: unitPrice,
+        sale_amount: grossSellingAmount,
+        drying_cost: Number(dryingFee) || 0,
+        season: season,
+        transaction_date: new Date().toISOString().split("T")[0],
+      });
+
+      if (txError) throw txError;
+
+      // 2. Mark buying record as sold
+      const { error: updateError } = await supabase
+        .from("procurement")
+        .update({ is_sold: true })
+        .eq("id", selectedRecordId);
+
+      if (updateError) throw updateError;
+
+      alert("Palay sale recorded successfully!");
+    } catch (err: any) {
+      // Extracts hidden Postgrest error fields
+      const errorDetails = err?.message || err?.details || err?.hint || JSON.stringify(err, null, 2);
+      console.error("Error saving sale:", errorDetails);
+      alert("Failed to save transaction: " + errorDetails);
+    } finally {
+      setIsSubmitting(false);
     }
-  }
+  };
 
   return (
-    <form onSubmit={onSubmit} className={`${cardClass} space-y-6 border-blue-200 bg-blue-50/20`}>
-      <div className="flex items-center justify-between border-b border-blue-100 pb-3">
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden p-6 space-y-6">
+      {/* Form Header with Matching Green Pill Badge */}
+      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
         <div>
-          <h2 className="text-xl font-bold text-blue-950">Palay Selling Form</h2>
-          <p className="text-sm text-slate-600">Record sales transactions and process expenses to calculate Net Profit</p>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            Record New Palay Sale (Benta ng Palay)
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Link sales transactions directly to buying batch records and operational costs.
+          </p>
         </div>
-        <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800 uppercase">
-          Selling Form
+        <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/80 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#009A44] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+          SELLING FORM
         </span>
       </div>
 
-      {/* Link to Buying Record */}
-      <div className="rounded-xl border border-slate-300 bg-white p-4">
-        <label className={`${labelClass} mb-1 block`}>
-          Select Original Palay Buying Record
-        </label>
-        <BuyingRecordCombobox
-          buyingList={buyingList}
-          selectedId={selectedBuyingId}
-          onSelect={(id) => handleSelectBuying(id)}
-        />
-        {selectedBuying && (
-          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 flex justify-between items-center">
-            <div>
-              <p className="font-bold">Bought on: {selectedBuying.procured_at} from {selectedBuying.farmer_name}</p>
-              <p className="text-xs text-blue-700">Variety: {selectedBuying.variety} · Plate: {selectedBuying.truck_plate ?? "—"}</p>
-            </div>
-            <div className="text-right font-black text-base text-blue-950">
-              Buying Cost: ₱{Number(selectedBuying.total_amount).toLocaleString()}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Basic Selling Information */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <label className={labelClass}>
-            Truck Plate Number <span className="text-red-500">*</span>
+      {/* Main 2-Column Input Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {/* Linked Procurement Record */}
+        <div className="space-y-1.5 md:col-span-2">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            SELECT LINKED BUYING RECORD (GALING SA PALAY BUYING) <span className="text-rose-500">*</span>
           </label>
-          <input
-            name="truck_plate"
-            required
-            value={truckPlate}
-            onChange={(e) => setTruckPlate(e.target.value)}
-            placeholder="e.g. ABC-1234"
-            className={`${inputClass} uppercase font-mono font-bold text-lg`}
-          />
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            Date Sold <span className="text-red-500">*</span>
-          </label>
-          <input
-            name="transaction_date"
-            type="date"
-            defaultValue={new Date().toISOString().slice(0, 10)}
-            required
-            className={inputClass}
-          />
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            Buyer Name <span className="text-red-500">*</span>
-          </label>
-          <input
-            name="buyer_name"
-            required
-            value={buyerName}
-            onChange={(e) => setBuyerName(e.target.value)}
-            placeholder="e.g. Rice Mill / Trader Name"
-            className={inputClass}
-          />
-        </div>
-
-        <div>
-          <label className={labelClass}>Buyer Contact</label>
-          <input name="buyer_contact" placeholder="0918..." className={inputClass} />
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            No. of Bags Sold <span className="text-red-500">*</span>
-          </label>
-          <input
-            name="bags"
-            type="number"
-            required
-            value={bags}
-            onChange={(e) => setBags(e.target.value)}
-            placeholder="e.g. 150"
-            className={inputClass}
-          />
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            Total Weight Sold (kg) <span className="text-red-500">*</span>
-          </label>
-          <input
-            name="weight_kg"
-            type="number"
-            step="0.01"
-            required
-            value={weightKg}
-            onChange={(e) => setWeightKg(e.target.value)}
-            placeholder="e.g. 7500"
-            className={`${inputClass} font-bold text-lg`}
-          />
-        </div>
-
-        <div>
-          <label className={labelClass}>
-            Selling Unit Price (₱/kg) <span className="text-red-500">*</span>
-          </label>
-          <input
-            name="unit_price"
-            type="number"
-            step="0.01"
-            required
-            value={unitPrice}
-            onChange={(e) => setUnitPrice(e.target.value)}
-            placeholder="e.g. 26.50"
-            className={`${inputClass} font-bold text-lg`}
-          />
-        </div>
-
-        <div>
-          <label className={labelClass}>Season</label>
           <select
-            name="season"
-            value={season}
-            onChange={(e) => setSeason(e.target.value)}
-            className={inputClass}
+            value={selectedRecordId}
+            onChange={(e) => handleSelectBuyingRecord(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
           >
-            {SEASON_OPTIONS.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
+            <option value="">-- CHOOSE BUYING RECORD / TRUCK SCALE LOT --</option>
+            {initialBuyingRecords.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.farmer_name} | {r.variety} | PLATE: {r.truck_plate || "N/A"} | {r.weight_kg?.toLocaleString()} KG
               </option>
             ))}
           </select>
         </div>
-      </div>
 
-      {/* PROCESS EXPENSES FORM SECTION */}
-      <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-4 space-y-3">
-        <div className="flex items-center gap-2 border-b border-amber-200 pb-2">
-          <Calculator className="h-5 w-5 text-amber-800" />
-          <h3 className="text-lg font-bold text-amber-950">Process & Operational Expenses</h3>
+        {/* Palay Variety */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            PALAY VARIETY <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="text"
+            placeholder="E.G. RC 222"
+            value={palayVariety}
+            onChange={(e) => setPalayVariety(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 uppercase"
+          />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-          <div>
-            <label className="text-sm font-semibold text-slate-800">Move ng tao (Labor)</label>
+        {/* No. of Bags */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            NO. OF BAGS
+          </label>
+          <input
+            type="number"
+            placeholder="E.G. 150"
+            value={noOfBags}
+            onChange={(e) => setNoOfBags(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        {/* Total Weight */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            TOTAL WEIGHT / TRUCKSCALE (KG) <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="number"
+            placeholder="E.G. 7500"
+            value={weightKg}
+            onChange={(e) => setWeightKg(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        {/* Moisture Content */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            MOISTURE CONTENT (MC %)
+          </label>
+          <input
+            type="number"
+            step="0.1"
+            placeholder="E.G. 14.0"
+            value={moistureContent}
+            onChange={(e) => setMoistureContent(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        {/* Selling Unit Price */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            SELLING UNIT PRICE (₱/KG) <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            placeholder="E.G. 26.50"
+            value={sellingUnitPrice}
+            onChange={(e) => setSellingUnitPrice(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        {/* Season */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            SEASON
+          </label>
+          <select
+            value={season}
+            onChange={(e) => setSeason(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
+          >
+            <option value="2026 Wet Season">2026 WET SEASON</option>
+            <option value="2026 Dry Season">2026 DRY SEASON</option>
+          </select>
+        </div>
+      </div>
+
+      {/* PROCESS & OPERATIONAL EXPENSES SECTION */}
+      <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 dark:border-amber-900/40 dark:bg-amber-950/20 p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Calculator className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+          <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+            PROCESS & OPERATIONAL EXPENSES
+          </h3>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              MOVE NG TAO (LABOR)
+            </label>
             <input
-              name="move_ng_tao"
               type="number"
-              step="0.01"
-              value={moveNgTao}
-              onChange={(e) => setMoveNgTao(e.target.value)}
               placeholder="₱0.00"
-              className={inputClass}
+              value={laborExpense}
+              onChange={(e) => setLaborExpense(e.target.value)}
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
             />
           </div>
 
-          <div>
-            <label className="text-sm font-semibold text-slate-800">Drying Fee</label>
+          {/* Hybrid Drying Fee Input with Auto-Fetch Badge */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                DRYING FEE
+              </label>
+              {isFetchingDrying ? (
+                <Loader2 className="h-3 w-3 animate-spin text-amber-600" />
+              ) : isAutoFetchedDrying ? (
+                <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 rounded border border-emerald-300">
+                  AUTO-LINKED
+                </span>
+              ) : null}
+            </div>
             <input
-              name="drying_fee"
               type="number"
-              step="0.01"
+              placeholder="₱0.00"
               value={dryingFee}
-              onChange={(e) => setDryingFee(e.target.value)}
-              placeholder="₱0.00"
-              className={inputClass}
+              onChange={(e) => {
+                setDryingFee(e.target.value);
+                setIsAutoFetchedDrying(false); // Clear badge on manual override
+              }}
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
             />
           </div>
 
-          <div>
-            <label className="text-sm font-semibold text-slate-800">Food Expense</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              FOOD EXPENSE
+            </label>
             <input
-              name="food_expense"
               type="number"
-              step="0.01"
+              placeholder="₱0.00"
               value={foodExpense}
               onChange={(e) => setFoodExpense(e.target.value)}
-              placeholder="₱0.00"
-              className={inputClass}
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
             />
           </div>
 
-          <div>
-            <label className="text-sm font-semibold text-slate-800">Trucking</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              TRUCKING
+            </label>
             <input
-              name="trucking_expense"
               type="number"
-              step="0.01"
+              placeholder="₱0.00"
               value={truckingExpense}
               onChange={(e) => setTruckingExpense(e.target.value)}
-              placeholder="₱0.00"
-              className={inputClass}
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
             />
           </div>
 
-          <div>
-            <label className="text-sm font-semibold text-slate-800">Diesel</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              DIESEL
+            </label>
             <input
-              name="diesel_expense"
               type="number"
-              step="0.01"
+              placeholder="₱0.00"
               value={dieselExpense}
               onChange={(e) => setDieselExpense(e.target.value)}
-              placeholder="₱0.00"
-              className={inputClass}
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
             />
           </div>
 
-          <div>
-            <label className="text-sm font-semibold text-slate-800">Driver Fee</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              DRIVER FEE
+            </label>
             <input
-              name="driver_fee"
               type="number"
-              step="0.01"
+              placeholder="₱0.00"
               value={driverFee}
               onChange={(e) => setDriverFee(e.target.value)}
-              placeholder="₱0.00"
-              className={inputClass}
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
             />
           </div>
 
-          <div className="sm:col-span-2">
-            <label className="text-sm font-semibold text-slate-800">Other Expenses</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              OTHER EXPENSES
+            </label>
             <input
-              name="other_expenses"
               type="number"
-              step="0.01"
+              placeholder="₱0.00"
               value={otherExpenses}
               onChange={(e) => setOtherExpenses(e.target.value)}
-              placeholder="₱0.00"
-              className={inputClass}
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
             />
           </div>
         </div>
 
-        <div className="text-right pt-2 font-bold text-sm text-amber-900">
-          Total Process Expenses: ₱{sumExpenses.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        <div className="flex justify-end pt-2 border-t border-amber-200/60 dark:border-amber-900/30">
+          <span className="text-sm font-bold text-amber-900 dark:text-amber-300">
+            Total Process Expenses: ₱{totalProcessExpenses.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </span>
         </div>
       </div>
 
-      {/* TRANSACTION SUMMARY & PROFIT / LOSS SUMMARY */}
-      <div className={`rounded-xl border p-5 transition ${isProfit ? "border-emerald-400 bg-emerald-500/10" : "border-rose-400 bg-rose-500/10"}`}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 border-slate-300/50">
+      {/* TRANSACTION SUMMARY CARD */}
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20 p-5 space-y-4">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Receipt className="h-6 w-6 text-slate-800" />
-            <h3 className="text-lg font-bold text-slate-900">Transaction Summary</h3>
+            <Tag className="h-4 w-4 text-[#009A44] dark:text-emerald-400" />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+              TRANSACTION SUMMARY
+            </h3>
           </div>
-          {/* PROFIT / LOSS BADGE */}
-          <div className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-base font-black uppercase tracking-wider ${isProfit ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/20" : "bg-rose-600 text-white shadow-md shadow-rose-900/20"}`}>
-            {isProfit ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
-            <span>{isProfit ? "NET PROFIT" : "LOSS (LUGI)"}</span>
-          </div>
+
+          <span
+            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${isProfit
+              ? "bg-emerald-100 text-[#009A44] border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-400"
+              : "bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950 dark:text-rose-400"
+              }`}
+          >
+            {isProfit ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+            {isProfit ? "PROFIT (KUMITA)" : "LOSS (LUGI)"}
+          </span>
         </div>
 
-        <div className="mt-4 grid gap-3 text-base sm:grid-cols-2 md:grid-cols-4">
-          <div className="rounded-lg bg-white p-3 border border-slate-200">
-            <p className="text-xs uppercase text-slate-500 font-bold">Gross Selling Amount</p>
-            <p className="text-lg font-bold text-blue-900">
-              ₱{grossSale.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+              GROSS SELLING AMOUNT
+            </span>
+            <span className="text-lg font-extrabold text-slate-900 dark:text-white block">
+              ₱{grossSellingAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </span>
           </div>
 
-          <div className="rounded-lg bg-white p-3 border border-slate-200">
-            <p className="text-xs uppercase text-slate-500 font-bold">Buying Price / Cost</p>
-            <p className="text-lg font-bold text-slate-800">
-              ₱{buyingCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
+          <div className="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+              BUYING PRICE / COST
+            </span>
+            <span className="text-lg font-extrabold text-slate-900 dark:text-white block">
+              ₱{buyingCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </span>
           </div>
 
-          <div className="rounded-lg bg-white p-3 border border-slate-200">
-            <p className="text-xs uppercase text-slate-500 font-bold">Process Expenses</p>
-            <p className="text-lg font-bold text-amber-800">
-              ₱{sumExpenses.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
+          <div className="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+              PROCESS EXPENSES
+            </span>
+            <span className="text-lg font-extrabold text-slate-900 dark:text-white block">
+              ₱{totalProcessExpenses.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </span>
           </div>
 
-          <div className={`rounded-lg p-3 border ${isProfit ? "bg-emerald-100 border-emerald-300" : "bg-rose-100 border-rose-300"}`}>
-            <p className="text-xs uppercase font-bold text-slate-700">Final Net Tally</p>
-            <p className={`text-xl font-black ${isProfit ? "text-emerald-900" : "text-rose-900"}`}>
-              {isProfit ? "+" : ""}₱{netProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
+          <div className="bg-white dark:bg-slate-800 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+              FINAL NET TALLY
+            </span>
+            <span
+              className={`text-lg font-extrabold block ${isProfit ? "text-[#009A44] dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+                }`}
+            >
+              ₱{netTally.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </span>
           </div>
         </div>
       </div>
 
-      {error ? <p className="text-base font-bold text-red-600 bg-red-50 p-3 rounded-lg border border-red-200">{error}</p> : null}
-
-      <button type="submit" className={`${buttonPrimary} w-full text-lg py-3.5 bg-blue-700 hover:bg-blue-800`}>
-        Save Palay Selling Record
+      <button
+        type="button"
+        onClick={handleSubmitSale}
+        disabled={isSubmitting}
+        className="w-full h-12 rounded-xl bg-[#009A44] hover:bg-emerald-700 text-white text-sm font-bold transition-colors shadow-sm flex items-center justify-center gap-2 uppercase tracking-wider disabled:opacity-50"
+      >
+        {isSubmitting ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Save className="h-4 w-4" />
+        )}
+        Save Palay Selling Record →
       </button>
-    </form>
+    </div>
   );
 }

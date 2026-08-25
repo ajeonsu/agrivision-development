@@ -12,7 +12,7 @@ export default function DryingOperationsPage() {
         <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
             {/* HEADER & TAB NAVIGATION */}
             <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-center md:justify-between">
-                <div>
+                <div>q
                     <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
                         Drying Operations
                     </h1>
@@ -27,8 +27,8 @@ export default function DryingOperationsPage() {
                         type="button"
                         onClick={() => setActiveTab("monitoring")}
                         className={`rounded-lg px-4 py-2.5 text-sm font-bold transition sm:text-base ${activeTab === "monitoring"
-                                ? "bg-white text-emerald-800 shadow-md"
-                                : "text-slate-600 hover:text-slate-900"
+                            ? "bg-white text-emerald-800 shadow-md"
+                            : "text-slate-600 hover:text-slate-900"
                             }`}
                     >
                         Live Monitoring & Logs
@@ -38,8 +38,8 @@ export default function DryingOperationsPage() {
                         type="button"
                         onClick={() => setActiveTab("schedules")}
                         className={`rounded-lg px-4 py-2.5 text-sm font-bold transition sm:text-base ${activeTab === "schedules"
-                                ? "bg-white text-emerald-800 shadow-md"
-                                : "text-slate-600 hover:text-slate-900"
+                            ? "bg-white text-emerald-800 shadow-md"
+                            : "text-slate-600 hover:text-slate-900"
                             }`}
                     >
                         Schedules & Queue
@@ -49,8 +49,8 @@ export default function DryingOperationsPage() {
                         type="button"
                         onClick={() => setActiveTab("transactions")}
                         className={`rounded-lg px-4 py-2.5 text-sm font-bold transition sm:text-base ${activeTab === "transactions"
-                                ? "bg-white text-emerald-800 shadow-md"
-                                : "text-slate-600 hover:text-slate-900"
+                            ? "bg-white text-emerald-800 shadow-md"
+                            : "text-slate-600 hover:text-slate-900"
                             }`}
                     >
                         Transactions

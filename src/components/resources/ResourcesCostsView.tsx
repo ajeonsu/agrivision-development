@@ -49,10 +49,10 @@ const CATEGORY_OPTIONS: {
   dbValue: string;
   icon: typeof Users;
 }[] = [
-  { id: "labor", label: "Labor", dbValue: "labor", icon: Users },
-  { id: "fuel", label: "Fuel", dbValue: "diesel", icon: Fuel },
-  { id: "maintenance", label: "Maintenance", dbValue: "maintenance", icon: Wrench },
-];
+    { id: "labor", label: "Labor", dbValue: "labor", icon: Users },
+    { id: "fuel", label: "Fuel", dbValue: "diesel", icon: Fuel },
+    { id: "maintenance", label: "Maintenance", dbValue: "maintenance", icon: Wrench },
+  ];
 
 // ── Main merged component ──────────────────────────────────────
 export function ResourcesCostsView({
@@ -156,22 +156,21 @@ export function ResourcesCostsView({
   return (
     <div>
       {/* ── Page-level tab bar ─────────────────────────────────── */}
-      <div className="mb-6 flex items-center justify-between border-b border-slate-200">
+      <div className="mb-6 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
         <div className="flex gap-1">
           {(["assets", "costs"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
-              className={`relative px-5 py-3 text-sm font-semibold capitalize transition ${
-                activeTab === tab
-                  ? "text-emerald-700"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
+              className={`relative px-5 py-3 text-sm font-semibold capitalize transition ${activeTab === tab
+                  ? "text-[#009A44] dark:text-emerald-400"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
             >
               {tab === "assets" ? "Assets & Resources" : "Operational Costs"}
               {activeTab === tab && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-emerald-600" />
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#009A44] dark:bg-emerald-500" />
               )}
             </button>
           ))}
@@ -198,14 +197,14 @@ export function ResourcesCostsView({
           {/* Summary stats */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {[
-              { label: "Total", value: summary.total, color: "text-slate-900" },
-              { label: "Active", value: summary.active, color: "text-green-600" },
-              { label: "Machines", value: summary.machines, color: "text-orange-600" },
-              { label: "Workers", value: summary.workers, color: "text-violet-600" },
-              { label: "Vehicles", value: summary.vehicles, color: "text-blue-600" },
+              { label: "Total", value: summary.total, color: "text-slate-900 dark:text-white" },
+              { label: "Active", value: summary.active, color: "text-[#009A44] dark:text-emerald-400" },
+              { label: "Machines", value: summary.machines, color: "text-amber-600 dark:text-amber-400" },
+              { label: "Workers", value: summary.workers, color: "text-violet-600 dark:text-violet-400" },
+              { label: "Vehicles", value: summary.vehicles, color: "text-blue-600 dark:text-blue-400" },
             ].map(({ label, value, color }) => (
               <div key={label} className={`${cardClass} text-center`}>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   {label}
                 </p>
                 <p className={`mt-1 text-3xl font-bold ${color}`}>{value}</p>
@@ -215,8 +214,8 @@ export function ResourcesCostsView({
 
           {/* Alert banner */}
           {summary.alertCount > 0 && (
-            <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+            <div className="flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-800 dark:text-red-300">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
               <span>
                 {summary.alertCount} resource(s) currently in maintenance or on
                 leave.
@@ -231,11 +230,10 @@ export function ResourcesCostsView({
                 key={f.id}
                 type="button"
                 onClick={() => setResourceFilter(f.id)}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                  resourceFilter === f.id
-                    ? "bg-emerald-600 text-white shadow-sm"
-                    : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
-                }`}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${resourceFilter === f.id
+                    ? "bg-[#009A44] dark:bg-emerald-600 text-white shadow-sm"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+                  }`}
               >
                 {f.label}
               </button>
@@ -250,7 +248,7 @@ export function ResourcesCostsView({
           </div>
 
           {filteredResources.length === 0 && (
-            <p className="mt-8 text-center text-sm text-slate-500">
+            <p className="mt-8 text-center text-sm text-slate-500 dark:text-slate-400">
               No resources in this category.
             </p>
           )}
@@ -261,7 +259,7 @@ export function ResourcesCostsView({
               <button
                 type="button"
                 onClick={() => setShowAddWorker((v) => !v)}
-                className="flex w-full items-center gap-2 text-sm font-semibold text-slate-800 hover:text-emerald-700"
+                className="flex w-full items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:text-[#009A44] dark:hover:text-emerald-400"
               >
                 <Plus className="h-4 w-4" />
                 Add worker
@@ -320,29 +318,29 @@ export function ResourcesCostsView({
                 label: "Total costs",
                 value: costSummary.total,
                 icon: Wallet,
-                bg: "bg-slate-700",
-                color: "text-slate-900",
+                bg: "bg-slate-700 dark:bg-slate-800",
+                color: "text-slate-900 dark:text-white",
               },
               {
                 label: "Labor",
                 value: costSummary.labor,
                 icon: Users,
-                bg: "bg-violet-500",
-                color: "text-violet-700",
+                bg: "bg-violet-500 dark:bg-violet-600",
+                color: "text-violet-700 dark:text-violet-400",
               },
               {
                 label: "Fuel",
                 value: costSummary.fuel,
                 icon: Fuel,
-                bg: "bg-orange-500",
-                color: "text-orange-600",
+                bg: "bg-amber-500 dark:bg-amber-600",
+                color: "text-amber-600 dark:text-amber-400",
               },
               {
                 label: "Maintenance",
                 value: costSummary.maintenance,
                 icon: Wrench,
-                bg: "bg-red-500",
-                color: "text-red-600",
+                bg: "bg-red-500 dark:bg-red-600",
+                color: "text-red-600 dark:text-red-400",
               },
             ].map(({ label, value, icon: Icon, bg, color }) => (
               <div key={label} className={cardClass}>
@@ -353,7 +351,7 @@ export function ResourcesCostsView({
                     <Icon className="h-5 w-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-medium uppercase text-slate-500">
+                    <p className="text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
                       {label}
                     </p>
                     <p className={`text-xl font-bold ${color}`}>{peso(value)}</p>
@@ -375,17 +373,16 @@ export function ResourcesCostsView({
 
           {/* Cost records table */}
           <div className={cardClass}>
-            <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-100 pb-4">
+            <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-100 dark:border-slate-800 pb-4">
               {COST_FILTERS.map((f) => (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => setCostFilter(f.id)}
-                  className={`rounded-lg px-4 py-2 text-sm font-medium ${
-                    costFilter === f.id
-                      ? "bg-emerald-600 text-white"
-                      : "text-slate-600 hover:bg-slate-50"
-                  }`}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${costFilter === f.id
+                      ? "bg-[#009A44] dark:bg-emerald-600 text-white"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
                 >
                   {f.label}
                 </button>
@@ -395,7 +392,7 @@ export function ResourcesCostsView({
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  <tr className="border-b border-slate-100 dark:border-slate-800 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                     <th className="px-3 py-3">ID</th>
                     <th className="px-3 py-3">Date</th>
                     <th className="px-3 py-3">Category</th>
@@ -408,7 +405,7 @@ export function ResourcesCostsView({
                     <tr>
                       <td
                         colSpan={5}
-                        className="px-3 py-8 text-center text-slate-500"
+                        className="px-3 py-8 text-center text-slate-500 dark:text-slate-400"
                       >
                         No costs in this category.
                       </td>
@@ -417,12 +414,12 @@ export function ResourcesCostsView({
                     filteredCosts.map((row) => (
                       <tr
                         key={row.id}
-                        className="border-b border-slate-50 last:border-0"
+                        className="border-b border-slate-50 dark:border-slate-800/50 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="px-3 py-3 font-mono text-xs font-medium text-slate-700">
+                        <td className="px-3 py-3 font-mono text-xs font-medium text-slate-700 dark:text-slate-300">
                           {row.code}
                         </td>
-                        <td className="px-3 py-3 text-slate-700">
+                        <td className="px-3 py-3 text-slate-700 dark:text-slate-300">
                           {row.cost_date}
                         </td>
                         <td className="px-3 py-3">
@@ -431,10 +428,10 @@ export function ResourcesCostsView({
                             label={row.categoryLabel}
                           />
                         </td>
-                        <td className="max-w-md px-3 py-3 text-slate-700">
+                        <td className="max-w-md px-3 py-3 text-slate-700 dark:text-slate-300">
                           {row.description}
                         </td>
-                        <td className="px-3 py-3 text-right font-semibold text-slate-900">
+                        <td className="px-3 py-3 text-right font-semibold text-slate-900 dark:text-white">
                           {peso(row.amount)}
                         </td>
                       </tr>
@@ -449,17 +446,17 @@ export function ResourcesCostsView({
 
       {/* ── Cost Recording Modal ────────────────────────────────── */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="absolute right-4 top-4 rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              className="absolute right-4 top-4 rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
               aria-label="Close"
             >
               <X className="h-5 w-5" />
             </button>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               Record Operational Cost
             </h2>
             <form onSubmit={handleRecordCost} className="mt-6 space-y-4">
@@ -474,11 +471,10 @@ export function ResourcesCostsView({
                         key={opt.id}
                         type="button"
                         onClick={() => setCategory(opt.id)}
-                        className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-xs font-semibold transition ${
-                          active
-                            ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                            : "border-slate-200 text-slate-600 hover:border-slate-300"
-                        }`}
+                        className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-xs font-semibold transition ${active
+                            ? "border-[#009A44] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-[#009A44] dark:text-emerald-400"
+                            : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600"
+                          }`}
                       >
                         <Icon className="h-5 w-5" />
                         {opt.label}
