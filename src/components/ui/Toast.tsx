@@ -91,11 +91,10 @@ function ToastItem({
     <div
       role="alert"
       aria-live="polite"
-      className={`flex w-full max-w-sm items-start gap-3 rounded-2xl border px-4 py-3.5 shadow-lg transition-all duration-300 ${styles.wrapper} ${
-        visible
+      className={`flex w-full max-w-sm items-start gap-3 rounded-2xl border px-4 py-3.5 shadow-lg transition-all duration-300 ${styles.wrapper} ${visible
           ? "translate-y-0 opacity-100"
           : "translate-y-4 opacity-0"
-      }`}
+        }`}
     >
       {styles.icon}
       <p className={`flex-1 text-sm font-medium leading-snug ${textColors[toast.variant]}`}>

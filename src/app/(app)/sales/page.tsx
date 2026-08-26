@@ -22,7 +22,13 @@ export default async function SalesPage() {
       .limit(50),
     supabase
       .from("transactions")
-      .select("*")
+      .select(`
+        *,
+        procurement:buying_id (
+          farmer_name,
+          truck_plate
+        )
+      `)
       .eq("transaction_type", "sale")
       .order("transaction_date", { ascending: false })
       .limit(50),
@@ -65,31 +71,31 @@ export default async function SalesPage() {
 
         {/* Scrollable Table Wrapper */}
         <div className="w-full overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
-          <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-emerald-50/60 text-xs font-bold uppercase tracking-wider text-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
+          <table className="w-full min-w-[900px] text-left text-xs">
+            <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase tracking-wider font-bold">
               <tr>
-                <th className="px-4 py-3.5">Truck Plate</th>
-                <th className="px-4 py-3.5">Date Sold</th>
-                <th className="px-4 py-3.5">Buyer Name</th>
-                <th className="px-4 py-3.5 text-center">Bags</th>
-                <th className="px-4 py-3.5 text-right">Weight (kg)</th>
-                <th className="px-4 py-3.5 text-right">Price/kg</th>
-                <th className="px-4 py-3.5 text-right font-extrabold text-[#009A44] dark:text-emerald-400">
-                  Gross Benta
+                <th className="px-4 py-3">TRUCK PLATE</th>
+                <th className="px-4 py-3">DATE SOLD</th>
+                <th className="px-4 py-3">BUYER NAME</th>
+                <th className="px-4 py-3 text-center">BAGS</th>
+                <th className="px-4 py-3 text-right">WEIGHT (KG)</th>
+                <th className="px-4 py-3 text-right">PRICE/KG</th>
+                <th className="px-4 py-3 text-right font-extrabold text-[#009A44] dark:text-emerald-400">
+                  GROSS BENTA
                 </th>
-                <th className="px-4 py-3.5 text-center font-bold">Net Result (Kumita / Lugi)</th>
+                <th className="px-4 py-3 text-center font-bold">NET RESULT (KUMITA / LUGI)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/80 text-slate-800 dark:divide-slate-800 dark:text-slate-200">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
               {salesList.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400 font-medium text-sm">
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400 font-medium text-xs">
                     No Palay Selling transactions recorded yet.
                   </td>
                 </tr>
               ) : (
                 salesList.map((row) => {
-                  let parsedNotes: Record<string, number> = {};
+                  let parsedNotes: Record<string, any> = {};
                   try {
                     if (row.notes && typeof row.notes === "string" && row.notes.startsWith("{")) {
                       parsedNotes = JSON.parse(row.notes);
@@ -101,7 +107,11 @@ export default async function SalesPage() {
                   const netProfit = parsedNotes.net_profit ?? parsedNotes.net_tally ?? null;
                   const isProfit = netProfit != null ? netProfit >= 0 : true;
 
-                  const truckPlate = row.truck_plate || row.truck_plate_no || row.plate_number || "—";
+                  // Safely pull truck plate and buyer name from transaction or linked procurement fallback
+                  const proc = Array.isArray(row.procurement) ? row.procurement[0] : row.procurement;
+                  const truckPlate = row.truck_plate || row.truck_plate_no || row.plate_number || proc?.truck_plate || "—";
+                  const buyerName = row.buyer_name || proc?.farmer_name || "—";
+
                   const bagCount = row.bags ?? row.gross_bags ?? row.no_of_bags ?? null;
                   const grossAmount = Number(row.sale_amount ?? row.total_amount ?? 0);
                   const pricePerKg = Number(row.unit_price ?? 0);
@@ -110,52 +120,52 @@ export default async function SalesPage() {
                   return (
                     <tr
                       key={row.id}
-                      className="hover:bg-emerald-50/30 dark:hover:bg-slate-800/40 transition-colors"
+                      className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
                     >
-                      <td className="px-4 py-4 font-mono font-bold text-slate-900 dark:text-white uppercase text-sm">
+                      <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white uppercase">
                         {truckPlate}
                       </td>
-                      <td className="px-4 py-4 text-slate-600 dark:text-slate-400 text-sm">
+                      <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400 font-medium">
                         {row.transaction_date ? String(row.transaction_date).slice(0, 10) : "—"}
                       </td>
-                      <td className="px-4 py-4 font-bold text-slate-900 dark:text-white text-sm">
-                        {row.buyer_name ?? "—"}
+                      <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white uppercase">
+                        {buyerName}
                       </td>
-                      <td className="px-4 py-4 text-center font-bold text-slate-900 dark:text-white text-sm">
+                      <td className="px-4 py-3.5 text-center font-bold text-slate-900 dark:text-white">
                         {bagCount != null ? Number(bagCount).toLocaleString() : "—"}
                       </td>
-                      <td className="px-4 py-4 text-right font-semibold text-slate-800 dark:text-slate-200 text-sm">
-                        {weightKg != null ? `${weightKg.toLocaleString()} kg` : "—"}
+                      <td className="px-4 py-3.5 text-right font-medium text-slate-800 dark:text-slate-200">
+                        {weightKg != null ? weightKg.toLocaleString() : "—"}
                       </td>
-                      <td className="px-4 py-4 text-right font-medium text-slate-700 dark:text-slate-300 text-sm">
+                      <td className="px-4 py-3.5 text-right font-medium text-slate-800 dark:text-slate-200">
                         ₱{pricePerKg.toFixed(2)}
                       </td>
-                      <td className="px-4 py-4 text-right font-extrabold text-[#009A44] dark:text-emerald-400 text-base">
+                      <td className="px-4 py-3.5 text-right font-extrabold text-[#009A44] dark:text-emerald-400">
                         ₱{grossAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
-                      <td className="px-4 py-4 text-center">
+                      <td className="px-4 py-3.5 text-center">
                         {netProfit != null ? (
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${isProfit
-                              ? "bg-emerald-100 text-[#009A44] border border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800"
-                              : "bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/80 dark:text-rose-400 dark:border-rose-800"
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${isProfit
+                                ? "bg-emerald-100 text-[#009A44] border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800"
+                                : "bg-rose-100 text-rose-800 border border-rose-200 dark:bg-rose-950/80 dark:text-rose-400 dark:border-rose-800"
                               }`}
                           >
                             {isProfit ? (
                               <>
-                                <TrendingUp className="h-3.5 w-3.5" />
+                                <TrendingUp className="h-3 w-3" />
                                 KUMITA (+₱{Math.abs(netProfit).toLocaleString(undefined, { maximumFractionDigits: 0 })})
                               </>
                             ) : (
                               <>
-                                <TrendingDown className="h-3.5 w-3.5" />
+                                <TrendingDown className="h-3 w-3" />
                                 LUGI (-₱{Math.abs(netProfit).toLocaleString(undefined, { maximumFractionDigits: 0 })})
                               </>
                             )}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 uppercase">
-                            Recorded
+                          <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 uppercase">
+                            RECORDED
                           </span>
                         )}
                       </td>

@@ -1,5 +1,5 @@
 import { PageTitle } from "@/components/PageTitle";
-import { ProcurementForm } from "@/components/forms/PalayBuyingForm";
+import { PalayBuyingForm } from "@/components/forms/PalayBuyingForm";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/auth/session";
 import { canManageRecords } from "@/lib/auth/roles";
@@ -37,7 +37,7 @@ export default async function ProcurementPage() {
       />
 
       {/* Input Form */}
-      {canEdit ? <ProcurementForm /> : null}
+      {canEdit ? <PalayBuyingForm /> : null}
 
       {/* PALAY BUYING TABLE */}
       <div className={`${cardClass} space-y-4 p-6`}>

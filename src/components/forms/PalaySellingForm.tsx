@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Calculator, Tag, TrendingUp, TrendingDown, Save, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { Calculator, Tag, TrendingUp, TrendingDown, Save, Loader2, User, Truck } from "lucide-react";
+import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import type { Procurement } from "@/types/database";
 
@@ -11,9 +12,12 @@ interface PalaySellingFormProps {
 
 export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingFormProps) {
   const supabase = createClient();
+  const { success, error } = useToast();
 
   // Form State
   const [selectedRecordId, setSelectedRecordId] = useState<string>("");
+  const [buyerName, setBuyerName] = useState("");
+  const [truckPlate, setTruckPlate] = useState("");
   const [palayVariety, setPalayVariety] = useState("");
   const [noOfBags, setNoOfBags] = useState<string>("");
   const [weightKg, setWeightKg] = useState<string>("");
@@ -46,6 +50,7 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
       setWeightKg("");
       setNoOfBags("");
       setDryingFee("");
+      setTruckPlate("");
       return;
     }
 
@@ -53,15 +58,18 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
     setPalayVariety(rec.variety || "");
     setWeightKg(String(rec.weight_kg || ""));
     setNoOfBags(rec.bags ? String(rec.bags) : "");
+    if (rec.truck_plate) {
+      setTruckPlate(rec.truck_plate);
+    }
 
-    // Fetch drying cost from transactions table linked by procurement_id or batch_id
+    // Fetch drying cost from transactions table linked by buying_id or batch_id
     setIsFetchingDrying(true);
     try {
       const { data: dryingTx } = await supabase
         .from("transactions")
         .select("drying_cost")
         .eq("transaction_type", "drying")
-        .or(`procurement_id.eq.${rec.id}${rec.batch_id ? `,batch_id.eq.${rec.batch_id}` : ""}`)
+        .or(`buying_id.eq.${rec.id}${rec.batch_id ? `,batch_id.eq.${rec.batch_id}` : ""}`)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -70,7 +78,6 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
         setDryingFee(String(dryingTx.drying_cost));
         setIsAutoFetchedDrying(true);
       } else {
-        // Fallback: Default to 0 if no drying operation recorded (e.g., fresh palay)
         setDryingFee("0");
         setIsAutoFetchedDrying(false);
       }
@@ -106,8 +113,8 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
 
   // Submit Handler
   const handleSubmitSale = async () => {
-    if (!selectedRecordId || !sellingUnitPrice || weight <= 0) {
-      alert("Please complete required fields (Buying Record, Total Weight, and Unit Price).");
+    if (!selectedRecordId || !buyerName || !sellingUnitPrice || weight <= 0) {
+      error("Please complete required fields (Buying Record, Buyer Name, Weight, and Unit Price).");
       return;
     }
 
@@ -115,11 +122,26 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
     try {
       const rec = initialBuyingRecords.find((r) => r.id === selectedRecordId);
 
-      // 1. Insert transaction record
+      // Save net_profit and operational expense breakdown in notes JSON
+      const notesPayload = JSON.stringify({
+        net_profit: netTally,
+        buying_cost: buyingCost,
+        total_process_expenses: totalProcessExpenses,
+        labor: Number(laborExpense) || 0,
+        food: Number(foodExpense) || 0,
+        trucking: Number(truckingExpense) || 0,
+        diesel: Number(dieselExpense) || 0,
+        driver: Number(driverFee) || 0,
+        other: Number(otherExpenses) || 0,
+      });
+
+      // 1. Insert transaction record with Buyer & Outbound Truck info + notes payload
       const { error: txError } = await supabase.from("transactions").insert({
-        procurement_id: selectedRecordId,
+        buying_id: selectedRecordId,
         batch_id: rec?.batch_id || null,
         transaction_type: "sale",
+        buyer_name: buyerName.trim(),
+        truck_plate: truckPlate.trim() || rec?.truck_plate || null,
         bags: Number(noOfBags) || 0,
         weight_kg: weight,
         unit_price: unitPrice,
@@ -127,6 +149,7 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
         drying_cost: Number(dryingFee) || 0,
         season: season,
         transaction_date: new Date().toISOString().split("T")[0],
+        notes: notesPayload,
       });
 
       if (txError) throw txError;
@@ -139,12 +162,29 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
 
       if (updateError) throw updateError;
 
-      alert("Palay sale recorded successfully!");
+      success("Palay sale recorded successfully!");
+
+      // Reset form fields
+      setSelectedRecordId("");
+      setBuyerName("");
+      setTruckPlate("");
+      setPalayVariety("");
+      setNoOfBags("");
+      setWeightKg("");
+      setMoistureContent("");
+      setSellingUnitPrice("");
+      setLaborExpense("");
+      setDryingFee("");
+      setIsAutoFetchedDrying(false);
+      setFoodExpense("");
+      setTruckingExpense("");
+      setDieselExpense("");
+      setDriverFee("");
+      setOtherExpenses("");
     } catch (err: any) {
-      // Extracts hidden Postgrest error fields
       const errorDetails = err?.message || err?.details || err?.hint || JSON.stringify(err, null, 2);
       console.error("Error saving sale:", errorDetails);
-      alert("Failed to save transaction: " + errorDetails);
+      error(`Failed to save transaction: ${errorDetails}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -152,7 +192,7 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
 
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden p-6 space-y-6">
-      {/* Form Header with Matching Green Pill Badge */}
+      {/* Form Header */}
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -186,6 +226,40 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
               </option>
             ))}
           </select>
+        </div>
+
+        {/* Buyer Name */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            BUYER NAME / CUSTOMER <span className="text-rose-500">*</span>
+          </label>
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="E.G. JUAN DELA CRUZ"
+              value={buyerName}
+              onChange={(e) => setBuyerName(e.target.value)}
+              className="w-full h-11 pl-10 pr-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 uppercase"
+            />
+            <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+          </div>
+        </div>
+
+        {/* Outbound Truck Plate */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            OUTBOUND TRUCK PLATE
+          </label>
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="E.G. NAK 1234"
+              value={truckPlate}
+              onChange={(e) => setTruckPlate(e.target.value)}
+              className="w-full h-11 pl-10 pr-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 uppercase"
+            />
+            <Truck className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+          </div>
         </div>
 
         {/* Palay Variety */}
@@ -299,7 +373,6 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
             />
           </div>
 
-          {/* Hybrid Drying Fee Input with Auto-Fetch Badge */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
@@ -319,7 +392,7 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
               value={dryingFee}
               onChange={(e) => {
                 setDryingFee(e.target.value);
-                setIsAutoFetchedDrying(false); // Clear badge on manual override
+                setIsAutoFetchedDrying(false);
               }}
               className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
             />
@@ -410,8 +483,8 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
 
           <span
             className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${isProfit
-              ? "bg-emerald-100 text-[#009A44] border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-400"
-              : "bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950 dark:text-rose-400"
+                ? "bg-emerald-100 text-[#009A44] border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-400"
+                : "bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-950 dark:text-rose-400"
               }`}
           >
             {isProfit ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
@@ -467,11 +540,7 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
         disabled={isSubmitting}
         className="w-full h-12 rounded-xl bg-[#009A44] hover:bg-emerald-700 text-white text-sm font-bold transition-colors shadow-sm flex items-center justify-center gap-2 uppercase tracking-wider disabled:opacity-50"
       >
-        {isSubmitting ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Save className="h-4 w-4" />
-        )}
+        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
         Save Palay Selling Record →
       </button>
     </div>
