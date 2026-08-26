@@ -38,13 +38,13 @@ export function AccountingOfSalesChart({
             labelFormatter={(l) => String(l)}
           />
           <Legend verticalAlign="bottom" height={36} />
-          <Bar dataKey="revenue" name="Revenue" fill="#22c55e" radius={[4, 4, 0, 0]} barSize={18} />
-          <Bar dataKey="expenses" name="Expenses" fill="#ef4444" radius={[4, 4, 0, 0]} barSize={18} />
+          <Bar dataKey="revenue" name="Revenue" fill="#009A44" radius={[4, 4, 0, 0]} barSize={18} />
+          <Bar dataKey="expenses" name="Expenses" fill="#E8A817" radius={[4, 4, 0, 0]} barSize={18} />
           <Line
             type="monotone"
             dataKey="net"
             name="Net Income"
-            stroke="#8b5cf6"
+            stroke="#047857"
             strokeWidth={2}
             dot={{ r: 3 }}
           />
@@ -69,8 +69,8 @@ export function SeasonRevenueChart({
           <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => pesoShort(Number(v))} />
           <Tooltip formatter={(v) => `₱${Number(v ?? 0).toLocaleString()}`} />
           <Legend />
-          <Bar dataKey="harvest" name="Harvest Season" fill="#22c55e" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="nonHarvest" name="Non-Harvest Season" fill="#f97316" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="harvest" name="Harvest Season" fill="#009A44" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="nonHarvest" name="Non-Harvest Season" fill="#E8A817" radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -92,9 +92,9 @@ export function VolumeComparisonChart({
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip />
           <Legend />
-          <Line type="monotone" dataKey="bought" name="Bought (kg)" stroke="#3b82f6" strokeWidth={2} dot={false} />
-          <Line type="monotone" dataKey="dried" name="Dried (kg)" stroke="#f97316" strokeWidth={2} dot={false} />
-          <Line type="monotone" dataKey="sold" name="Sold (kg)" stroke="#22c55e" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="bought" name="Bought (kg)" stroke="#009A44" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="dried" name="Dried (kg)" stroke="#E8A817" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="sold" name="Sold (kg)" stroke="#047857" strokeWidth={2} dot={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -119,7 +119,7 @@ export function SalesPredictionChart({
             type="monotone"
             dataKey="actual"
             name="Actual Revenue"
-            stroke="#16a34a"
+            stroke="#009A44"
             fill="#bbf7d0"
             connectNulls={false}
           />
@@ -127,7 +127,7 @@ export function SalesPredictionChart({
             type="monotone"
             dataKey="predicted"
             name="Predicted Revenue"
-            stroke="#8b5cf6"
+            stroke="#E8A817"
             strokeWidth={2}
             strokeDasharray="6 4"
             dot={{ r: 3 }}

@@ -83,7 +83,7 @@ export function LoginForm() {
               Palay Trading Operations Portal
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">
-              Secure Cloud Management System for Procurement, Drying Operations & Analytics.
+              Secure Cloud Management System for Palay Buying, Drying Operations & Analytics.
             </p>
           </div>
 

@@ -16,7 +16,7 @@ export default async function SalesPage() {
   const [{ data: procurementData }, { data: salesData }] = await Promise.all([
     supabase
       .from("procurement")
-      .select("*")
+      .select("*, palay_batches(id, status)")
       .eq("is_sold", false)
       .order("procured_at", { ascending: false })
       .limit(50),

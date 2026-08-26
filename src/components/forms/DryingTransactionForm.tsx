@@ -1,269 +1,503 @@
 "use client";
 
-import { useState } from "react";
-import { BatchSourceType, DryingTransactionSettlement } from "@/types/drying";
+import { useState, useEffect } from "react";
+import { BatchSourceType } from "@/types/drying";
 import { useToast } from "@/components/ui/Toast";
+import { createClient } from "@/lib/supabase/client";
+import { Loader2, Calculator, ArrowRight, Save } from "lucide-react";
 
-// Sample completed batches passed from Live Monitoring (will come from DB/Props)
-const SAMPLE_UNBILLED_BATCHES = [
-  {
-    id: "batch-101",
-    batchNumber: "DRY-2026-0819-01",
-    sourceType: "DRYING_ONLY" as BatchSourceType,
-    customerName: "Juan Dela Cruz",
-    bags: 150,
-    weightKg: 7500,
-    initialMC: 24.5,
-    finalMC: 14.0,
-    dryerUnitName: "Mechanical Dryer #1",
-  },
-  {
-    id: "batch-102",
-    batchNumber: "DRY-2026-0819-02",
-    sourceType: "PALAY_BUYING" as BatchSourceType,
-    palayBuyingId: "PB-2026-0882",
-    bags: 300,
-    weightKg: 15000,
-    initialMC: 26.0,
-    finalMC: 14.0,
-    dryerUnitName: "Solar Dryer Area A",
-  },
-];
-
-// UI Class Constants with Dark Mode Support
-const labelClass = "block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5";
-const inputClass =
-  "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-base text-slate-900 dark:text-white shadow-sm focus:border-[#009A44] focus:outline-none focus:ring-1 focus:ring-[#009A44]";
-const buttonPrimary =
-  "rounded-lg bg-[#009A44] dark:bg-emerald-600 px-6 py-3 text-base font-bold text-white shadow-sm hover:bg-[#008038] dark:hover:bg-emerald-500 transition-colors";
+interface CompletedBatch {
+  id: string;
+  batchNumber: string;
+  sourceType: BatchSourceType;
+  palayBuyingId?: string;
+  bags: number;
+  weightKg: number;
+  initialMC: number;
+  finalMC: number;
+  dryerUnitName: string;
+  dryingMethod: "mechanical" | "solar";
+  daysDried?: number;
+}
 
 export function DryingTransactionForm() {
+  const supabase = createClient();
   const toast = useToast();
-  const [unbilledBatches, setUnbilledBatches] = useState(SAMPLE_UNBILLED_BATCHES);
-  const [selectedBatchId, setSelectedBatchId] = useState<string>(
-    SAMPLE_UNBILLED_BATCHES[0]?.id || ""
-  );
+
+  const [completedBatches, setCompletedBatches] = useState<CompletedBatch[]>([]);
+  const [selectedBuyingBatchId, setSelectedBuyingBatchId] = useState<string>("");
+  const [selectedRentalBatchId, setSelectedRentalBatchId] = useState<string>("");
+  const [isFetching, setIsFetching] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Form State for "Drying Only" Customer
-  const [ratePerBag, setRatePerBag] = useState<number>(35); // e.g. ₱35 / kaban
+  // Common inputs
   const [receiptNo, setReceiptNo] = useState<string>("");
+  const [daysDried, setDaysDried] = useState<number>(3); // Default 3 days
 
-  // Form State for "Palay Buying" Operational Expenses
-  const [fuelCost, setFuelCost] = useState<number>(1200);
-  const [electricityCost, setElectricityCost] = useState<number>(450);
-  const [laborCost, setLaborCost] = useState<number>(500);
+  // In-House Operational Cost values
+  const [calculatedInternalCost, setCalculatedInternalCost] = useState<number>(0);
 
-  // Find currently selected batch
-  const selectedBatch = unbilledBatches.find(
-    (b) => b.id === selectedBatchId
-  );
+  // Rental Operational Cost values
+  const [rentType, setRentType] = useState<"solar_whole" | "solar_half" | "mechanical_unit">("mechanical_unit");
+  const [ratePerMove, setRatePerMove] = useState<string>("5");
+  const [noOfLaborers, setNoOfLaborers] = useState<string>("0");
+  const [operatorFee, setOperatorFee] = useState<string>("500");
 
-  const isDryingOnly = selectedBatch?.sourceType === "DRYING_ONLY";
+  // Fetch completed unbilled batches from DB
+  const fetchCompletedBatches = async () => {
+    try {
+      setIsFetching(true);
+      const { data: schedules, error } = await supabase
+        .from("drying_schedules")
+        .select("*, palay_batches(id, batch_code, variety)")
+        .eq("status", "completed");
 
-  // Financial Calculations
-  const calculatedServiceFee = selectedBatch
-    ? selectedBatch.bags * ratePerBag
-    : 0;
-  const calculatedInternalCost = fuelCost + electricityCost + laborCost;
+      if (error) throw error;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedBatch || isSubmitting) return;
+      // Map drying schedules to local billing interface
+      const mapped: CompletedBatch[] = (schedules || []).map((s: any) => {
+        let bags = 150;
+        let initialMC = 24.0;
+        let finalMC = 14.0;
+        
+        if (s.notes) {
+          const bagsMatch = s.notes.match(/Bags:\s*(\d+)/i);
+          const mcMatch = s.notes.match(/Initial MC:\s*([\d\.]+)/i);
+          if (bagsMatch) bags = parseInt(bagsMatch[1], 10);
+          if (mcMatch) initialMC = parseFloat(mcMatch[1]);
+        }
 
-    setIsSubmitting(true);
+        return {
+          id: s.id,
+          batchNumber: s.palay_batches?.batch_code || `DRY-${s.scheduled_date}-${s.id.slice(0, 4)}`,
+          sourceType: s.batch_id ? "PALAY_BUYING" : "DRYING_ONLY",
+          palayBuyingId: s.batch_id,
+          bags,
+          weightKg: bags * 53,
+          initialMC,
+          finalMC,
+          dryerUnitName: s.dryer_unit || "Mechanical Dryer",
+          dryingMethod: s.drying_method || "mechanical",
+          daysDried: 3,
+        };
+      });
 
-    if (isDryingOnly) {
-      toast.success(
-        `Service Billing Saved! Receipt #${receiptNo || "N/A"} - Total Fee: ₱${calculatedServiceFee.toLocaleString()}`
-      );
-    } else {
-      toast.success(
-        `Internal Drying Cost Logged! Total Expenses Added: ₱${calculatedInternalCost.toLocaleString()}`
-      );
+      setCompletedBatches(mapped);
+      
+      const buyingFiltered = mapped.filter(b => b.sourceType === "PALAY_BUYING");
+      const rentalFiltered = mapped.filter(b => b.sourceType === "DRYING_ONLY");
+
+      if (buyingFiltered.length > 0) {
+        setSelectedBuyingBatchId(buyingFiltered[0].id);
+      } else {
+        setSelectedBuyingBatchId("");
+      }
+
+      if (rentalFiltered.length > 0) {
+        setSelectedRentalBatchId(rentalFiltered[0].id);
+      } else {
+        setSelectedRentalBatchId("");
+      }
+    } catch (err) {
+      console.error("Failed to load completed batches:", err);
+    } finally {
+      setIsFetching(false);
     }
-
-    // Remove settled batch from dropdown and auto-select remaining
-    const remaining = unbilledBatches.filter((b) => b.id !== selectedBatchId);
-    setUnbilledBatches(remaining);
-    setSelectedBatchId(remaining[0]?.id || "");
-    setReceiptNo("");
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-    }, 400);
   };
 
-  if (unbilledBatches.length === 0) {
+  useEffect(() => {
+    fetchCompletedBatches();
+  }, []);
+
+  const selectedBuyingBatch = completedBatches.find((b) => b.id === selectedBuyingBatchId);
+  const selectedRentalBatch = completedBatches.find((b) => b.id === selectedRentalBatchId);
+
+  // Dynamic cost updates for Palay Buying batch based on user formula:
+  // Mechanical = 2 pesos * bags
+  // Solar = 15 pesos * bags
+  useEffect(() => {
+    if (!selectedBuyingBatch) return;
+
+    if (selectedBuyingBatch.dryingMethod === "mechanical") {
+      setCalculatedInternalCost(2 * selectedBuyingBatch.bags);
+    } else {
+      setCalculatedInternalCost(15 * selectedBuyingBatch.bags);
+    }
+  }, [selectedBuyingBatchId, selectedBuyingBatch]);
+
+  // Set default rental type based on rental batch dryer method
+  useEffect(() => {
+    if (!selectedRentalBatch) return;
+    if (selectedRentalBatch.dryingMethod === "mechanical") {
+      setRentType("mechanical_unit");
+    } else {
+      setRentType("solar_whole");
+    }
+  }, [selectedRentalBatchId, selectedRentalBatch]);
+
+  // Labor & move calculations for Rental
+  const bagsCount = selectedRentalBatch?.bags || 0;
+  const moveCost = (Number(ratePerMove) || 0) * (Number(noOfLaborers) || 0) * bagsCount;
+  const totalRentalExpenses = moveCost + (Number(operatorFee) || 0);
+
+  // Total Rental Billing (Revenue)
+  const totalRentalBilling =
+    rentType === "solar_whole"
+      ? 5000
+      : rentType === "solar_half"
+        ? 2500
+        : 30000; // Mechanical unit flat 30,000
+
+  // Format currency helper
+  const formatCurrency = (val: number) => {
+    return `₱${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  // Submit Handler for Buying Stock Settle
+  const handleSubmitBuyingSettle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedBuyingBatch || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const notesPayload = JSON.stringify({
+        receipt_no: receiptNo || "N/A",
+        drying_expense_calculated: calculatedInternalCost,
+        drying_method: selectedBuyingBatch.dryingMethod,
+        bags: selectedBuyingBatch.bags,
+      });
+
+      // Insert billing transaction
+      const { error: txError } = await supabase.from("transactions").insert({
+        batch_id: selectedBuyingBatch.palayBuyingId || null,
+        transaction_type: "drying",
+        drying_method: selectedBuyingBatch.dryingMethod,
+        bags: selectedBuyingBatch.bags,
+        weight_kg: selectedBuyingBatch.weightKg,
+        moisture_before: selectedBuyingBatch.initialMC,
+        moisture_after: selectedBuyingBatch.finalMC,
+        drying_cost: calculatedInternalCost,
+        season: "2026 Dry Season",
+        notes: notesPayload,
+      });
+
+      if (txError) throw txError;
+
+      // Update schedule status to completed
+      const { error: updateError } = await supabase
+        .from("drying_schedules")
+        .update({ status: "completed" })
+        .eq("id", selectedBuyingBatchId);
+
+      if (updateError) throw updateError;
+
+      toast.success(`Palay Buying Drying Cost Logged! Added ${formatCurrency(calculatedInternalCost)} to Inventory.`);
+      fetchCompletedBatches();
+    } catch (err: any) {
+      console.error(err);
+      toast.error(`Error: ${err.message || JSON.stringify(err)}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Submit Handler for Rental Settle
+  const handleSubmitRentalSettle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRentalBatch || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const notesPayload = JSON.stringify({
+        receipt_no: receiptNo,
+        is_rental: true,
+        rent_type: rentType,
+        labor_rate_per_move: Number(ratePerMove),
+        laborers_count: Number(noOfLaborers),
+        labor_expense: moveCost,
+        operator_fee: Number(operatorFee),
+        total_rental_expenses: totalRentalExpenses,
+      });
+
+      const { error: txError } = await supabase.from("transactions").insert({
+        batch_id: null,
+        transaction_type: "drying",
+        drying_method: selectedRentalBatch.dryingMethod,
+        bags: selectedRentalBatch.bags,
+        weight_kg: selectedRentalBatch.weightKg,
+        moisture_before: selectedRentalBatch.initialMC,
+        moisture_after: selectedRentalBatch.finalMC,
+        drying_cost: totalRentalBilling,
+        season: "2026 Dry Season",
+        notes: notesPayload,
+      });
+
+      if (txError) throw txError;
+
+      const { error: updateError } = await supabase
+        .from("drying_schedules")
+        .update({ status: "completed" })
+        .eq("id", selectedRentalBatchId);
+
+      if (updateError) throw updateError;
+
+      toast.success(`Rental Settlement Saved! Invoice Billing: ${formatCurrency(totalRentalBilling)}.`);
+      fetchCompletedBatches();
+    } catch (err: any) {
+      console.error(err);
+      toast.error(`Error: ${err.message || JSON.stringify(err)}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const buyingBatchesList = completedBatches.filter(b => b.sourceType === "PALAY_BUYING");
+  const rentalBatchesList = completedBatches.filter(b => b.sourceType === "DRYING_ONLY");
+
+  if (isFetching) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-[#009A44] dark:text-emerald-400">
-          ✓
-        </div>
-        <h3 className="text-lg font-bold text-slate-900 dark:text-white">All Completed Batches Settled!</h3>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          There are no pending completed drying batches requiring settlement or cost allocation.
-        </p>
+      <div className="py-8 text-center text-sm font-bold text-slate-500">
+        Loading completed batches...
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {/* STEP 1: SELECT COMPLETED BATCH */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-4">
-        <label className={labelClass}>Select Completed Batch to Settle</label>
-        <select
-          value={selectedBatchId}
-          onChange={(e) => setSelectedBatchId(e.target.value)}
-          className={`${inputClass} font-semibold`}
-        >
-          {unbilledBatches.map((batch) => (
-            <option key={batch.id} value={batch.id}>
-              [{batch.sourceType === "DRYING_ONLY" ? "DRYING ONLY" : "PALAY BUYING"}] — {batch.batchNumber} ({batch.bags} bags / {batch.dryerUnitName})
-            </option>
-          ))}
-        </select>
+    <div className="space-y-12">
+      {/* 1. PALAY BUYING PIPELINE SETTLEMENT */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6 shadow-sm">
+        <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex justify-between items-center">
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+              Palay Buying Drying Settlement (Own Stock Expense)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Calculate internal drying expenses to add to palay inventory buying costs.
+            </p>
+          </div>
+          <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-400">
+            {buyingBatchesList.length} Batch(es) Completed
+          </span>
+        </div>
+
+        {buyingBatchesList.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-6 text-center text-sm text-slate-500 font-semibold">
+            All internal buying batches have been settled!
+          </div>
+        ) : (
+          <form onSubmit={handleSubmitBuyingSettle} className="space-y-6">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Select Completed Batch
+                </label>
+                <select
+                  value={selectedBuyingBatchId}
+                  onChange={(e) => setSelectedBuyingBatchId(e.target.value)}
+                  className="w-full h-11 px-3.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  {buyingBatchesList.map((batch) => (
+                    <option key={batch.id} value={batch.id}>
+                      {batch.batchNumber} — {batch.bags} bags ({batch.dryerUnitName})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedBuyingBatch && (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 p-4 text-xs space-y-2">
+                  <div className="flex justify-between font-medium">
+                    <span>Dryer Type:</span>
+                    <span className="font-bold text-slate-950 dark:text-white uppercase">
+                      {selectedBuyingBatch.dryerUnitName} ({selectedBuyingBatch.dryingMethod})
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-medium">
+                    <span>Quantity:</span>
+                    <span className="font-bold text-slate-950 dark:text-white">
+                      {selectedBuyingBatch.bags} bags ({selectedBuyingBatch.weightKg.toLocaleString()} kg)
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-medium">
+                    <span>Moisture reduction:</span>
+                    <span className="font-bold text-slate-950 dark:text-white">
+                      {selectedBuyingBatch.initialMC}% MC ➔ {selectedBuyingBatch.finalMC}% MC
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {selectedBuyingBatch && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+                <div className="flex justify-between items-center text-sm font-bold text-slate-900">
+                  <span>Drying Expense Formula:</span>
+                  <span>
+                    {selectedBuyingBatch.dryingMethod === "mechanical"
+                      ? `Mechanical flat rate: ₱2.00 * ${selectedBuyingBatch.bags} bags`
+                      : `Solar flat rate: ₱15.00 * ${selectedBuyingBatch.bags} bags`}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center border-t border-emerald-200/60 pt-2 text-base font-extrabold text-[#009A44]">
+                  <span>Total Calculated Expense:</span>
+                  <span>{formatCurrency(calculatedInternalCost)}</span>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full h-11 rounded-xl bg-[#009A44] hover:bg-emerald-700 text-white text-sm font-bold transition-all uppercase flex items-center justify-center gap-2"
+            >
+              <Save className="h-4 w-4" />
+              Settle Internal Cost & Add to Inventory
+            </button>
+          </form>
+        )}
       </div>
 
-      {/* BATCH SUMMARY HIGHLIGHT CARD */}
-      {selectedBatch && (
-        <div className="grid gap-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-4 text-sm sm:grid-cols-4">
+      {/* 2. RENTAL DRYER SERVICE SETTLEMENT */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6 shadow-sm">
+        <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex justify-between items-center">
           <div>
-            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Batch Type</span>
-            <span
-              className={`inline-block mt-1 px-2.5 py-1 rounded-full text-xs font-bold ${isDryingOnly
-                  ? "bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
-                  : "bg-emerald-100 dark:bg-emerald-950/80 text-[#009A44] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
-                }`}
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+              Rental Dryer Operations (External Customer Billing)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Process invoices and operational fees for walk-in renter accounts.
+            </p>
+          </div>
+          <span className="rounded-full bg-amber-100 dark:bg-amber-950 px-3 py-1 text-xs font-bold text-amber-800 dark:text-amber-400">
+            {rentalBatchesList.length} Rental(s) Completed
+          </span>
+        </div>
+
+        {rentalBatchesList.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-6 text-center text-sm text-slate-500 font-semibold">
+            All rental customer schedules have been billed!
+          </div>
+        ) : (
+          <form onSubmit={handleSubmitRentalSettle} className="space-y-6">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Select Completed Batch
+                </label>
+                <select
+                  value={selectedRentalBatchId}
+                  onChange={(e) => setSelectedRentalBatchId(e.target.value)}
+                  className="w-full h-11 px-3.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  {rentalBatchesList.map((batch) => (
+                    <option key={batch.id} value={batch.id}>
+                      {batch.batchNumber} — {batch.bags} bags ({batch.dryerUnitName})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Invoice / Reference No.
+                </label>
+                <input
+                  type="text"
+                  placeholder="OR-2026-0099"
+                  value={receiptNo}
+                  onChange={(e) => setReceiptNo(e.target.value)}
+                  className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  required
+                />
+              </div>
+            </div>
+
+            {selectedRentalBatch && (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-5 space-y-4">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  {selectedRentalBatch.dryingMethod === "solar" ? (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        Solar Rent Area Option
+                      </label>
+                      <select
+                        value={rentType}
+                        onChange={(e) => setRentType(e.target.value as any)}
+                        className="w-full h-11 px-3.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      >
+                        <option value="solar_whole">Solar Dryer Whole Area (₱5,000.00)</option>
+                        <option value="solar_half">Solar Dryer Half Area (₱2,500.00)</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        Dryer Unit Rental
+                      </label>
+                      <div className="w-full h-11 flex items-center px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-sm">
+                        Mechanical Unit Flat Rent: ₱30,000.00
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Rate Per Move (₱)</label>
+                      <input
+                        type="number"
+                        min="4"
+                        max="6"
+                        value={ratePerMove}
+                        onChange={(e) => setRatePerMove(e.target.value)}
+                        className="w-full h-10 px-2 text-sm rounded border border-slate-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">No. of Laborers</label>
+                      <input
+                        type="number"
+                        value={noOfLaborers}
+                        onChange={(e) => setNoOfLaborers(e.target.value)}
+                        className="w-full h-10 px-2 text-sm rounded border border-slate-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Operator Fee (₱)</label>
+                      <input
+                        type="number"
+                        value={operatorFee}
+                        onChange={(e) => setOperatorFee(e.target.value)}
+                        className="w-full h-10 px-2 text-sm rounded border border-slate-200"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-between items-center text-xs font-bold text-slate-700 dark:text-slate-300 border-t border-slate-200/50 pt-2">
+                  <span>Labor move expenses: {formatCurrency(moveCost)}</span>
+                  <span>Total Renter Expenses: {formatCurrency(totalRentalExpenses)}</span>
+                </div>
+
+                <div className="rounded-xl bg-slate-100 dark:bg-slate-800/80 p-4 flex justify-between items-center text-sm font-semibold">
+                  <span className="text-slate-600 dark:text-slate-400">Total Customer Rental Invoice:</span>
+                  <span className="text-xl font-extrabold text-[#009A44]">
+                    {formatCurrency(totalRentalBilling)}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full h-11 rounded-xl bg-[#009A44] hover:bg-emerald-700 text-white text-sm font-bold transition-all uppercase flex items-center justify-center gap-2"
             >
-              {isDryingOnly ? "Drying Only (Customer)" : "Palay Buying (In-House)"}
-            </span>
-          </div>
-
-          <div>
-            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Owner / Source</span>
-            <span className="text-base font-bold text-slate-900 dark:text-white">
-              {isDryingOnly ? selectedBatch.customerName : selectedBatch.palayBuyingId}
-            </span>
-          </div>
-
-          <div>
-            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Bag Count / Weight</span>
-            <span className="text-base font-bold text-slate-900 dark:text-white">
-              {selectedBatch.bags} kaban ({selectedBatch.weightKg.toLocaleString()} kg)
-            </span>
-          </div>
-
-          <div>
-            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Moisture Drop</span>
-            <span className="text-base font-bold text-slate-900 dark:text-white">
-              {selectedBatch.initialMC}% → {selectedBatch.finalMC}%
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* STEP 2: DYNAMIC FORM BASED ON SOURCE TYPE */}
-      {isDryingOnly ? (
-        /* FORM A: DRYING ONLY (CUSTOMER BILLING) */
-        <div className="space-y-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-            Drying Only — Customer Billing
-          </h3>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label className={labelClass}>Rate per Bag (PHP / Kaban)</label>
-              <input
-                type="number"
-                value={ratePerBag}
-                onChange={(e) => setRatePerBag(Number(e.target.value))}
-                className={inputClass}
-                required
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>Official Receipt / Invoice No.</label>
-              <input
-                type="text"
-                placeholder="OR-2026-0042"
-                value={receiptNo}
-                onChange={(e) => setReceiptNo(e.target.value)}
-                className={inputClass}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="rounded-lg bg-slate-100 dark:bg-slate-800 p-4 text-right">
-            <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">Total Customer Fee: </span>
-            <span className="ml-2 text-2xl font-extrabold text-[#009A44] dark:text-emerald-400">
-              ₱{calculatedServiceFee.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
-            </span>
-          </div>
-        </div>
-      ) : (
-        /* FORM B: PALAY BUYING (INTERNAL EXPENSES) */
-        <div className="space-y-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-            Palay Buying — Internal Operational Costs
-          </h3>
-
-          <div className="grid gap-5 sm:grid-cols-3">
-            <div>
-              <label className={labelClass}>Fuel / Diesel Cost (PHP)</label>
-              <input
-                type="number"
-                value={fuelCost}
-                onChange={(e) => setFuelCost(Number(e.target.value))}
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>Electricity Utility (PHP)</label>
-              <input
-                type="number"
-                value={electricityCost}
-                onChange={(e) => setElectricityCost(Number(e.target.value))}
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>Labor / Operator Pay (PHP)</label>
-              <input
-                type="number"
-                value={laborCost}
-                onChange={(e) => setLaborCost(Number(e.target.value))}
-                className={inputClass}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-lg bg-slate-100 dark:bg-slate-800 p-4 text-right">
-            <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">Total Operational Cost Added to Inventory: </span>
-            <span className="ml-2 text-2xl font-extrabold text-slate-900 dark:text-white">
-              ₱{calculatedInternalCost.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* SUBMIT BUTTON */}
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className={`${buttonPrimary} ${isSubmitting ? "opacity-60 cursor-not-allowed" : ""}`}
-      >
-        {isSubmitting
-          ? "Saving Transaction..."
-          : isDryingOnly
-            ? "Save & Issue Customer Billing"
-            : "Save Expenses & Push to Selling Inventory"}
-      </button>
-    </form>
+              <Save className="h-4 w-4" />
+              Save Rental Bill & Settle Schedule
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
   );
 }

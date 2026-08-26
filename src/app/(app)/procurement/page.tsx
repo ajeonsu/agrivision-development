@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { PalayBuyingForm } from "@/components/forms/PalayBuyingForm";
 import { ShoppingBag } from "lucide-react";
+import Link from "next/link";
 
 export const revalidate = 0;
 
@@ -9,14 +10,14 @@ export default async function ProcurementPage() {
 
   const { data: records, error } = await supabase
     .from("procurement")
-    .select("*")
+    .select("*, palay_batches(id, status)")
     .order("procured_at", { ascending: false });
 
   if (error) {
     console.error("Failed to load procurement records:", error.message);
   }
 
-  const procurementList = records ?? [];
+  const procurementList = (records ?? []) as (any & { palay_batches?: { id: string; status: string } | null })[];
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-8">
@@ -39,7 +40,7 @@ export default async function ProcurementPage() {
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Procurement History (Talaan ng Pagbili)
+                Palay Buying History (Talaan ng Pagbili)
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Raw palay buying records and truck weight receipts
@@ -53,7 +54,7 @@ export default async function ProcurementPage() {
 
         {/* Scrollable Table Container */}
         <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
-          <table className="w-full min-w-[850px] text-left text-xs">
+          <table className="w-full min-w-[950px] text-left text-xs">
             <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">
               <tr>
                 <th className="px-4 py-3.5">DATE</th>
@@ -65,14 +66,14 @@ export default async function ProcurementPage() {
                 <th className="px-4 py-3.5 text-right font-extrabold text-[#009A44] dark:text-emerald-400">
                   TOTAL AMOUNT
                 </th>
-                <th className="px-4 py-3.5 text-center">STATUS</th>
+                <th className="px-4 py-3.5 text-center">PIPELINE STAGE & ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
               {procurementList.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center font-medium text-slate-500 dark:text-slate-400">
-                    No procurement records logged yet.
+                    No palay buying records logged yet.
                   </td>
                 </tr>
               ) : (
@@ -80,6 +81,7 @@ export default async function ProcurementPage() {
                   const weight = Number(row.weight_kg ?? 0);
                   const price = Number(row.price_per_kg ?? 0);
                   const totalAmount = Number(row.total_amount ?? weight * price);
+                  const batchStatus = row.palay_batches?.status || (row.is_sold ? "sold" : "procurement");
 
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
@@ -105,14 +107,52 @@ export default async function ProcurementPage() {
                         ₱{totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="px-4 py-3.5 text-center">
-                        <span
-                          className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${row.is_sold
-                            ? "bg-amber-100/80 text-amber-900 border border-amber-300/60 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-800"
-                            : "bg-emerald-100/80 text-emerald-900 border border-emerald-300/60 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800"
-                            }`}
-                        >
-                          {row.is_sold ? "SOLD" : "IN STOCK"}
-                        </span>
+                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                          {batchStatus === "procurement" && (
+                            <>
+                              <Link
+                                href={`/drying?tab=monitoring&load_procurement_id=${row.id}`}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#E8A817] hover:bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white uppercase transition-all"
+                              >
+                                Drying Operation ➔
+                              </Link>
+                              <Link
+                                href={`/sales`}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#009A44] hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white uppercase transition-all"
+                              >
+                                Direct Sell ➔
+                              </Link>
+                            </>
+                          )}
+                          {batchStatus === "drying" && (
+                            <span className="inline-flex items-center rounded-full bg-amber-50 dark:bg-amber-950/80 text-[#E8A817] dark:text-amber-400 border border-amber-200 dark:border-amber-900/60 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">
+                              ⏳ Drying Operation
+                            </span>
+                          )}
+                          {batchStatus === "storage" && (
+                            <>
+                              <span className="inline-flex items-center rounded-full bg-blue-50 dark:bg-blue-950/80 text-blue-800 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">
+                                📦 In Stock (Dried)
+                              </span>
+                              <Link
+                                href={`/sales`}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#009A44] hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white uppercase transition-all"
+                              >
+                                Sell Now ➔
+                              </Link>
+                            </>
+                          )}
+                          {batchStatus === "selling" && (
+                            <span className="inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">
+                              💰 Selling
+                            </span>
+                          )}
+                          {batchStatus === "sold" && (
+                            <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">
+                              ✓ Sold
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

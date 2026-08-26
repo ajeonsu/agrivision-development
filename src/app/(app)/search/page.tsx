@@ -73,7 +73,7 @@ export default async function SearchPage({
       </form>
       <div className="grid gap-8 lg:grid-cols-2">
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase text-stone-500">Procurement</h2>
+          <h2 className="mb-3 text-sm font-semibold uppercase text-stone-500">Palay Buying</h2>
           <ul className="space-y-2 text-sm">
             {(procurement ?? []).map((row) => (
               <li key={row.id} className="rounded-lg border border-stone-200 bg-white px-3 py-2">

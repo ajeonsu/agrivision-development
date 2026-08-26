@@ -69,11 +69,11 @@ export default async function ReportsPage({
         <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <dt className="text-xs uppercase text-slate-500">Procurement spend</dt>
+            <dt className="text-xs uppercase text-slate-500">Palay Buying spend</dt>
             <dd className="text-lg font-semibold">{peso(report.procurement.total_spend)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase text-slate-500">Sales revenue</dt>
+            <dt className="text-xs uppercase text-slate-500">Palay Selling revenue</dt>
             <dd className="text-lg font-semibold">{peso(report.sales.total_revenue)}</dd>
           </div>
           <div>

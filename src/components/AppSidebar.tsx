@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   Tag,
   X,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 import { ROLE_LABELS } from "@/lib/auth/roles";
@@ -68,6 +69,12 @@ const nav: {
       icon: FileBarChart,
       roles: ["super_admin", "business_management"],
     },
+    {
+      href: "/settings",
+      label: "Settings",
+      icon: Settings,
+      roles: ["super_admin", "staff", "business_management"],
+    },
   ];
 
 // ── Nav item component ─────────────────────────────────────────
@@ -96,7 +103,7 @@ function NavItem({
     >
       {/* Active notch using logo gold accent */}
       {active && (
-        <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#FFC700] shadow-[0_0_8px_rgba(255,199,0,0.6)]" />
+        <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#E8A817] shadow-[0_0_8px_rgba(232,168,23,0.6)]" />
       )}
       <Icon
         className={`h-[18px] w-[18px] shrink-0 transition-colors ${active

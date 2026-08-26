@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { BatchSourceType, DryerMethod, HarvestSeason } from "@/types/drying";
 import { useToast } from "@/components/ui/Toast";
+import { Calculator } from "lucide-react";
 
 // Sample un-dried purchases pulled from the Palay Buying module
 const UNASSIGNED_PALAY_BUYING_RECORDS = [
@@ -48,17 +49,35 @@ export function DryingScheduleForm() {
   const [availablePalayBuying, setAvailablePalayBuying] = useState(UNASSIGNED_PALAY_BUYING_RECORDS);
 
   // Form Input States
-  const [sourceType, setSourceType] = useState<BatchSourceType>("DRYING_ONLY");
-  const [season, setSeason] = useState<HarvestSeason>("WET_SEASON");
-  const [method, setMethod] = useState<DryerMethod>("MECHANICAL");
   const [priority, setPriority] = useState<"SAME_DAY_WALK_IN" | "ADVANCE_RESERVATION">("SAME_DAY_WALK_IN");
+  const [sourceType, setSourceType] = useState<BatchSourceType>("DRYING_ONLY");
   const [date, setDate] = useState("2026-08-19");
+  const [season, setSeason] = useState<HarvestSeason>("WET_SEASON");
 
   // Dynamic Source State Inputs
   const [customerName, setCustomerName] = useState("");
   const [selectedPalayBuyingId, setSelectedPalayBuyingId] = useState(UNASSIGNED_PALAY_BUYING_RECORDS[0]?.id || "");
   const [estimatedBags, setEstimatedBags] = useState<number>(150);
+  const [method, setMethod] = useState<DryerMethod>("MECHANICAL");
   const [notes, setNotes] = useState("");
+
+  // Estimator States
+  const [averages, setAverages] = useState<any>(null);
+
+  useEffect(() => {
+    const fetchAverages = async () => {
+      try {
+        const res = await fetch("/api/drying?kind=averages");
+        const json = await res.json();
+        if (res.ok) {
+          setAverages(json.averages);
+        }
+      } catch (err) {
+        console.error("Failed to load averages:", err);
+      }
+    };
+    fetchAverages();
+  }, []);
 
   const handlePalayBuyingSelect = (id: string) => {
     setSelectedPalayBuyingId(id);
@@ -106,170 +125,240 @@ export function DryingScheduleForm() {
 
   return (
     <div className="space-y-8">
-      {/* SECTION 1: NEW QUEUE / RESERVATION FORM */}
-      <form onSubmit={handleAddSchedule} className="space-y-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
-        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Add Schedule or Walk-In Queue</h3>
+      {/* TWO-COLUMN GRID FOR FORM & HISTORICAL ESTIMATOR */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* SECTION 1: NEW QUEUE / RESERVATION FORM */}
+        <form onSubmit={handleAddSchedule} className="lg:col-span-2 space-y-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white">Add Schedule or Walk-In Queue</h3>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          {/* Priority / Queue Type */}
-          <div>
-            <label className={labelClass}>Queue Priority Type</label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setPriority("SAME_DAY_WALK_IN")}
-                className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${priority === "SAME_DAY_WALK_IN"
+          <div className="grid gap-5 sm:grid-cols-2">
+            {/* Priority / Queue Type */}
+            <div>
+              <label className={labelClass}>Queue Priority Type</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPriority("SAME_DAY_WALK_IN")}
+                  className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${priority === "SAME_DAY_WALK_IN"
                     ? "border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 dark:border-amber-700"
                     : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   }`}
-              >
-                Same-Day Walk-In
-              </button>
-              <button
-                type="button"
-                onClick={() => setPriority("ADVANCE_RESERVATION")}
-                className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${priority === "ADVANCE_RESERVATION"
+                >
+                  Same-Day Walk-In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPriority("ADVANCE_RESERVATION")}
+                  className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${priority === "ADVANCE_RESERVATION"
                     ? "border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-300 dark:border-blue-700"
                     : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   }`}
-              >
-                Advance Booking
-              </button>
+                >
+                  Advance Booking
+                </button>
+              </div>
             </div>
-          </div>
 
-          {/* Batch Source Type */}
-          <div>
-            <label className={labelClass}>Batch Source</label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setSourceType("DRYING_ONLY")}
-                className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${sourceType === "DRYING_ONLY"
+            {/* Batch Source Type */}
+            <div>
+              <label className={labelClass}>Batch Source</label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSourceType("DRYING_ONLY")}
+                  className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${sourceType === "DRYING_ONLY"
                     ? "border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 dark:border-blue-700"
                     : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   }`}
-              >
-                Drying Only
-              </button>
-              <button
-                type="button"
-                onClick={() => setSourceType("PALAY_BUYING")}
-                className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${sourceType === "PALAY_BUYING"
+                >
+                  Drying Only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSourceType("PALAY_BUYING")}
+                  className={`rounded-lg border p-2.5 text-sm font-bold transition-colors ${sourceType === "PALAY_BUYING"
                     ? "border-[#009A44] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-[#009A44] dark:text-emerald-300"
                     : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                   }`}
-              >
-                Palay Buying
-              </button>
+                >
+                  Palay Buying
+                </button>
+              </div>
             </div>
-          </div>
 
-          {/* Scheduled Date */}
-          <div>
-            <label className={labelClass}>Scheduled Date</label>
-            <input
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-
-          {/* Harvest Season Dropdown */}
-          <div>
-            <label className={labelClass}>Harvest Season (Kapanahunan)</label>
-            <select
-              value={season}
-              onChange={(e) => setSeason(e.target.value as HarvestSeason)}
-              className={`${inputClass} font-semibold`}
-            >
-              <option value="WET_SEASON">Wet Season (Tag-ulan / Main Crop)</option>
-              <option value="DRY_SEASON">Dry Season (Tag-araw / Second Crop)</option>
-            </select>
-          </div>
-
-          {/* DYNAMIC FIELD: CUSTOMER NAME vs PALAY BUYING DROPDOWN */}
-          <div>
-            {sourceType === "DRYING_ONLY" ? (
-              <>
-                <label className={labelClass}>Customer / Farmer Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Mang Pedro"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  className={inputClass}
-                />
-              </>
-            ) : (
-              <>
-                <label className={labelClass}>Select Un-dried Palay Purchase</label>
-                {availablePalayBuying.length > 0 ? (
-                  <select
-                    value={selectedPalayBuyingId}
-                    onChange={(e) => handlePalayBuyingSelect(e.target.value)}
-                    className={`${inputClass} font-semibold`}
-                  >
-                    {availablePalayBuying.map((rec) => (
-                      <option key={rec.id} value={rec.id}>
-                        {rec.id} — {rec.farmerName} ({rec.bags} bags, {rec.date})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <div className="rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-sm text-amber-800 dark:text-amber-300">
-                    No pending un-dried purchases found in Palay Buying.
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+            {/* Scheduled Date */}
             <div>
-              <label className={labelClass}>Estimated Bags</label>
+              <label className={labelClass}>Scheduled Date</label>
               <input
-                type="number"
+                type="date"
                 required
-                value={estimatedBags}
-                onChange={(e) => setEstimatedBags(Number(e.target.value))}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
                 className={inputClass}
               />
             </div>
 
+            {/* Harvest Season Dropdown */}
             <div>
-              <label className={labelClass}>Method</label>
+              <label className={labelClass}>Harvest Season (Kapanahunan)</label>
               <select
-                value={method}
-                onChange={(e) => setMethod(e.target.value as DryerMethod)}
+                value={season}
+                onChange={(e) => setSeason(e.target.value as HarvestSeason)}
                 className={`${inputClass} font-semibold`}
               >
-                <option value="MECHANICAL">Mechanical</option>
-                <option value="SOLAR">Solar Ground</option>
+                <option value="WET_SEASON">Wet Season (Tag-ulan / Main Crop)</option>
+                <option value="DRY_SEASON">Dry Season (Tag-araw / Second Crop)</option>
               </select>
             </div>
+
+            {/* DYNAMIC FIELD: CUSTOMER NAME vs PALAY BUYING DROPDOWN */}
+            <div>
+              {sourceType === "DRYING_ONLY" ? (
+                <>
+                  <label className={labelClass}>Customer / Farmer Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Mang Pedro"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className={inputClass}
+                  />
+                </>
+              ) : (
+                <>
+                  <label className={labelClass}>Select Un-dried Palay Purchase</label>
+                  {availablePalayBuying.length > 0 ? (
+                    <select
+                      value={selectedPalayBuyingId}
+                      onChange={(e) => handlePalayBuyingSelect(e.target.value)}
+                      className={`${inputClass} font-semibold`}
+                    >
+                      {availablePalayBuying.map((rec) => (
+                        <option key={rec.id} value={rec.id}>
+                          {rec.id} — {rec.farmerName} ({rec.bags} bags, {rec.date})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-sm text-amber-800 dark:text-amber-300">
+                      No pending un-dried purchases found in Palay Buying.
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelClass}>Estimated Bags</label>
+                <input
+                  type="number"
+                  required
+                  value={estimatedBags}
+                  onChange={(e) => setEstimatedBags(Number(e.target.value))}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Method</label>
+                <select
+                  value={method}
+                  onChange={(e) => setMethod(e.target.value as DryerMethod)}
+                  className={`${inputClass} font-semibold`}
+                >
+                  <option value="MECHANICAL">Mechanical</option>
+                  <option value="SOLAR">Solar Ground</option>
+                </select>
+              </div>
+            </div>
           </div>
-        </div>
 
-        {/* Notes */}
-        <div>
-          <label className={labelClass}>Truck Plate / Operational Notes</label>
-          <input
-            type="text"
-            placeholder="e.g. Arrived on Isuzu Truck NKA-9912"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className={inputClass}
-          />
-        </div>
+          {/* Notes */}
+          <div>
+            <label className={labelClass}>Truck Plate / Operational Notes</label>
+            <input
+              type="text"
+              placeholder="e.g. Arrived on Isuzu Truck NKA-9912"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className={inputClass}
+            />
+          </div>
 
-        <button type="submit" className={buttonPrimary}>
-          + Save to Queue / Schedule
-        </button>
-      </form>
+          <button type="submit" className={buttonPrimary}>
+            + Save to Queue / Schedule
+          </button>
+        </form>
+
+        {/* HISTORICAL ESTIMATOR PANEL */}
+        <div className="lg:col-span-1 space-y-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
+          <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <Calculator className="h-5 w-5 text-[#E8A817]" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Drying Averages Estimator</h3>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Historical moisture reduction results based on actual completed runs from this site.
+          </p>
+
+          {averages ? (
+            <div className="space-y-4 pt-2">
+              {/* Mechanical */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                  <span>⚙ Mechanical Dryer</span>
+                </h4>
+                <div className="bg-slate-50 dark:bg-slate-800/40 rounded-xl p-3 text-xs space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Fresh harvest (&gt;=24% MC):</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {averages.mechanical?.high?.count > 0
+                        ? `${averages.mechanical.high.avg_before}% ➔ ${averages.mechanical.high.avg_after}%`
+                        : "No logs"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Medium damp (20-24% MC):</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {averages.mechanical?.med?.count > 0
+                        ? `${averages.mechanical.med.avg_before}% ➔ ${averages.mechanical.med.avg_after}%`
+                        : "No logs"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Solar */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                  <span>☀️ Solar Dryer</span>
+                </h4>
+                <div className="bg-slate-50 dark:bg-slate-800/40 rounded-xl p-3 text-xs space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Fresh harvest (&gt;=24% MC):</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {averages.solar?.high?.count > 0
+                        ? `${averages.solar.high.avg_before}% ➔ ${averages.solar.high.avg_after}%`
+                        : "No logs"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Medium damp (20-24% MC):</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {averages.solar?.med?.count > 0
+                        ? `${averages.solar.med.avg_before}% ➔ ${averages.solar.med.avg_after}%`
+                        : "No logs"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="text-xs text-slate-400 py-6 text-center">Loading site averages...</div>
+          )}
+        </div>
+      </div>
 
       {/* SECTION 2: ACTIVE QUEUE & RESERVATION LIST */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm">
@@ -282,18 +371,18 @@ export function DryingScheduleForm() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded px-2.5 py-0.5 text-xs font-bold ${item.priority === "SAME_DAY_WALK_IN"
-                        ? "bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
-                        : "bg-blue-100 dark:bg-blue-950/80 text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
-                      }`}
+                      ? "bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                      : "bg-blue-100 dark:bg-blue-950/80 text-blue-900 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
+                    }`}
                   >
                     {item.priority === "SAME_DAY_WALK_IN" ? "WALK-IN QUEUE" : "RESERVATION"}
                   </span>
 
                   <span
                     className={`rounded px-2.5 py-0.5 text-xs font-bold ${item.sourceType === "DRYING_ONLY"
-                        ? "bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
-                        : "bg-emerald-100 dark:bg-emerald-950/80 text-[#009A44] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
-                      }`}
+                      ? "bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
+                      : "bg-emerald-100 dark:bg-emerald-950/80 text-[#009A44] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
+                    }`}
                   >
                     {item.sourceType === "DRYING_ONLY" ? "Drying Only" : "Palay Buying"}
                   </span>

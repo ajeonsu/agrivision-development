@@ -74,7 +74,7 @@ export async function getBatchPassports(
         id: `proc-${p.id}`,
         at: `${p.procured_at}T00:00:00`,
         kind: "procurement",
-        title: "Procurement",
+        title: "Palay Buying",
         detail: `Bought ${Number(p.weight_kg).toLocaleString()} kg from ${p.farmer_name}${
           p.moisture_percent != null ? ` @ ${p.moisture_percent}% MC` : ""
         }.`,

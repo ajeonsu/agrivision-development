@@ -59,7 +59,7 @@ export function ReportToolbar({
       </button>
       <button type="button" onClick={download} className={buttonPrimary}>
         <Download className="h-4 w-4" />
-        Download PDF
+        Download report
       </button>
     </>
   );

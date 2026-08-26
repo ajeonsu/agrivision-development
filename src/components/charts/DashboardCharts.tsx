@@ -42,8 +42,8 @@ export function RevenueExpensesChart({
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip />
           <Legend />
-          <Area type="monotone" dataKey="revenue" stackId="1" stroke="#16a34a" fill="#86efac" name="Revenue" />
-          <Area type="monotone" dataKey="expenses" stackId="2" stroke="#ef4444" fill="#fecaca" name="Expenses" />
+          <Area type="monotone" dataKey="revenue" stackId="1" stroke="#009A44" fill="#86efac" name="Revenue" />
+          <Area type="monotone" dataKey="expenses" stackId="2" stroke="#E8A817" fill="#fef3c7" name="Expenses" />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -56,7 +56,7 @@ export function BatchStatusChart({
   counts: Record<string, number>;
 }) {
   const data = Object.entries(counts).map(([name, value]) => ({ name, value }));
-  const colors = ["#f59e0b", "#6366f1", "#8b5cf6", "#22c55e", "#94a3b8"];
+  const colors = ["#009A44", "#E8A817", "#0a1628", "#047857", "#94a3b8"];
 
   return (
     <div className={`${cardClass} h-[320px]`}>
@@ -98,9 +98,9 @@ export function VolumeBarChart({
           <YAxis tick={{ fontSize: 11 }} />
           <Tooltip />
           <Legend />
-          <Bar dataKey="Bought" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="Dried" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="Sold" fill="#22c55e" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="Bought" fill="#009A44" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="Dried" fill="#E8A817" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="Sold" fill="#047857" radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -130,9 +130,9 @@ export function AnalyticsComboChart({
             <YAxis />
             <Tooltip />
             <Legend />
-            <Bar dataKey="revenue" fill="#22c55e" name="Revenue" />
-            <Bar dataKey="expenses" fill="#ef4444" name="Expenses" />
-            <Line type="monotone" dataKey="net" stroke="#8b5cf6" strokeWidth={2} name="Net" />
+            <Bar dataKey="revenue" fill="#009A44" name="Revenue" />
+            <Bar dataKey="expenses" fill="#E8A817" name="Expenses" />
+            <Line type="monotone" dataKey="net" stroke="#047857" strokeWidth={2} name="Net" />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -171,8 +171,8 @@ export function ForecastChart({
             <YAxis />
             <Tooltip />
             <Legend />
-            <Area type="monotone" dataKey="actual" stroke="#16a34a" fill="#bbf7d0" name="Actual revenue" />
-            <Area type="monotone" dataKey="predicted" stroke="#8b5cf6" fill="#e9d5ff" strokeDasharray="4 4" name="Predicted" />
+            <Area type="monotone" dataKey="actual" stroke="#009A44" fill="#bbf7d0" name="Actual revenue" />
+            <Area type="monotone" dataKey="predicted" stroke="#E8A817" fill="#fef3c7" strokeDasharray="4 4" name="Predicted" />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -186,7 +186,7 @@ export function CostDonut({
   byCategory: Record<string, number>;
 }) {
   const data = Object.entries(byCategory).map(([name, value]) => ({ name, value }));
-  const colors = ["#8b5cf6", "#f97316", "#ef4444", "#3b82f6", "#64748b"];
+  const colors = ["#009A44", "#E8A817", "#047857", "#34D399", "#0a1628"];
 
   return (
     <div className={`${cardClass} h-[280px]`}>

@@ -82,8 +82,30 @@ export async function POST(request: Request) {
   }
 
   const computedTotal = Number((parsed.data.weight_kg * parsed.data.price_per_kg).toFixed(2));
+  
+  let finalBatchId = parsed.data.batch_id;
+  if (!finalBatchId) {
+    const generatedBatchCode = `BATCH-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+    const { data: newBatch, error: batchError } = await supabase
+      .from("palay_batches")
+      .insert({
+        batch_code: generatedBatchCode,
+        season: parsed.data.season || "2026 Dry Season",
+        variety: parsed.data.variety,
+        status: "procurement",
+      })
+      .select("id")
+      .single();
+
+    if (batchError) {
+      return NextResponse.json({ error: batchError.message }, { status: 500 });
+    }
+    finalBatchId = newBatch.id;
+  }
+
   const insertPayload = {
     ...parsed.data,
+    batch_id: finalBatchId,
     total_amount: computedTotal,
     procured_at: parsed.data.procured_at || new Date().toISOString(),
     is_sold: false,

@@ -35,6 +35,7 @@ const dryingTransactionSchema = z.object({
 const updateStatusSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(["scheduled", "in_progress", "completed", "cancelled"]),
+  next_step: z.enum(["storage", "selling"]).optional(),
 });
 
 const bodySchema = z.union([
@@ -75,6 +76,63 @@ export async function GET(request: Request) {
       pendingBuyingTransactions: buyingRes.data ?? [],
     });
   }
+  if (kind === "averages") {
+    const { data: txs, error } = await supabase
+      .from("transactions")
+      .select("drying_method, moisture_before, moisture_after, notes")
+      .eq("transaction_type", "drying");
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    const averages = {
+      mechanical: {
+        low: { sumBefore: 0, sumAfter: 0, count: 0 },
+        med: { sumBefore: 0, sumAfter: 0, count: 0 },
+        high: { sumBefore: 0, sumAfter: 0, count: 0 },
+      },
+      solar: {
+        low: { sumBefore: 0, sumAfter: 0, count: 0 },
+        med: { sumBefore: 0, sumAfter: 0, count: 0 },
+        high: { sumBefore: 0, sumAfter: 0, count: 0 },
+      }
+    };
+
+    (txs || []).forEach(tx => {
+      const before = Number(tx.moisture_before);
+      const after = Number(tx.moisture_after);
+      const method = tx.drying_method as "mechanical" | "solar";
+      
+      if (!before || !after || !method || !averages[method]) return;
+
+      let range: "low" | "med" | "high" = "med";
+      if (before < 20) range = "low";
+      else if (before >= 24) range = "high";
+
+      averages[method][range].sumBefore += before;
+      averages[method][range].sumAfter += after;
+      averages[method][range].count += 1;
+    });
+
+    const result = Object.keys(averages).reduce((acc, mKey) => {
+      const method = mKey as "mechanical" | "solar";
+      acc[method] = Object.keys(averages[method]).reduce((subAcc, rKey) => {
+        const range = rKey as "low" | "med" | "high";
+        const group = averages[method][range];
+        subAcc[range] = {
+          avg_before: group.count > 0 ? Number((group.sumBefore / group.count).toFixed(1)) : 0,
+          avg_after: group.count > 0 ? Number((group.sumAfter / group.count).toFixed(1)) : 0,
+          count: group.count,
+        };
+        return subAcc;
+      }, {} as any);
+      return acc;
+    }, {} as any);
+
+    return NextResponse.json({ averages: result });
+  }
+
   if (kind === "transaction") {
     let query = supabase
       .from("transactions")
@@ -132,18 +190,29 @@ export async function POST(request: Request) {
 
   // Update batch schedule status (e.g. mark IN_PROGRESS on load, COMPLETED on unload)
   if (parsed.data.kind === "update_status") {
-    const { id, status } = parsed.data.payload;
-    const { data, error } = await supabase
+    const { id, status, next_step } = parsed.data.payload;
+    const { data: sched, error: schedError } = await supabase
       .from("drying_schedules")
       .update({ status })
       .eq("id", id)
-      .select()
+      .select("*, palay_batches(id)")
       .single();
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    if (schedError) {
+      return NextResponse.json({ error: schedError.message }, { status: 500 });
     }
-    return NextResponse.json({ data });
+
+    if (status === "completed" && next_step && sched.batch_id) {
+      const { error: batchError } = await supabase
+        .from("palay_batches")
+        .update({ status: next_step })
+        .eq("id", sched.batch_id);
+
+      if (batchError) {
+        return NextResponse.json({ error: batchError.message }, { status: 500 });
+      }
+    }
+    return NextResponse.json({ data: sched });
   }
 
   if (parsed.data.kind === "schedule") {

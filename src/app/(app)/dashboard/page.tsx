@@ -55,10 +55,10 @@ const allTiles: {
       href: "/sales",
       label: "Palay Selling",
       icon: Tag,
-      color: "text-blue-700 dark:text-blue-400",
-      bg: "bg-blue-50/80 dark:bg-blue-950/30",
-      ring: "ring-1 ring-blue-200/80 dark:ring-blue-800/50 hover:ring-blue-400 dark:hover:ring-blue-600",
-      iconRing: "bg-blue-100 dark:bg-blue-900/50 ring-1 ring-blue-200 dark:ring-blue-800/60",
+      color: "text-[#047857] dark:text-emerald-300",
+      bg: "bg-emerald-50/60 dark:bg-emerald-950/20",
+      ring: "ring-1 ring-emerald-300/80 dark:ring-emerald-700/50 hover:ring-emerald-500 dark:hover:ring-emerald-500",
+      iconRing: "bg-emerald-100 dark:bg-emerald-900/50 ring-1 ring-emerald-300 dark:ring-emerald-700/60",
       description: "Record sales & track profit/loss",
       roles: ["super_admin", "staff", "business_management"],
     },
@@ -188,7 +188,7 @@ export default async function DashboardPage() {
 
         {/* Right side controls: Toggle Button + Active Batches */}
         <div className="flex items-center gap-3">
-          <ThemeToggle />
+          {/* <ThemeToggle /> */}
 
           <div className="hidden items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/80 px-4 py-2 dark:border-emerald-800/60 dark:bg-emerald-950/40 md:flex">
             <Flame className="h-4 w-4 text-[#009A44] dark:text-emerald-400" />

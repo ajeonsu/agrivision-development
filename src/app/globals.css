@@ -1,12 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  /* AgriVision Brand Tokens */
+  /* AgriVision Brand Tokens (from logo) */
   --brand-green: #009A44;
   --brand-green-dark: #047857;
   --brand-navy: #0a1628;
   --brand-navy-dark: #070e18;
-  --brand-gold: #FFC700;
+  --brand-gold: #E8A817;
+
+  /* Pipeline Stage Semantics */
+  --color-buying: #009A44;
+  --color-drying: #E8A817;
+  --color-storage: #0a1628;
+  --color-selling: #047857;
+
+  /* Status Semantics */
+  --color-profit: #009A44;
+  --color-loss: #DC2626;
+  --color-pending: #E8A817;
+
+  /* Chart Palette (logo-aligned) */
+  --color-chart-1: #009A44;
+  --color-chart-2: #E8A817;
+  --color-chart-3: #047857;
+  --color-chart-4: #34D399;
+  --color-chart-5: #F59E0B;
 
   /* UI Surface & Text Tokens (Light Mode) */
   --sidebar: #0a1628;
@@ -52,4 +70,18 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Responsive Font Scaling for Target Demographic */
+html {
+  font-size: 1.125rem; /* 18px - Larger for Mobile by default */
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 1rem; /* 16px - Normal on laptop/desktop */
+  }
+  html.font-size-large {
+    font-size: 1.125rem; /* 18px - Large on laptop/desktop if enabled in settings */
+  }
 }

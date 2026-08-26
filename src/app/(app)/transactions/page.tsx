@@ -12,7 +12,6 @@ export default async function ProcurementPage() {
   const supabase = await createClient();
   const canEdit = session && canManageRecords(session.profile.role);
 
-  // Clean SELECT query to retrieve the 50 latest procurement records
   const { data: procurementData } = await supabase
     .from("procurement")
     .select("*")

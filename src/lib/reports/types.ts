@@ -11,14 +11,14 @@ export type ReportModule =
 
 export const REPORT_MODULE_LABELS: Record<ReportModule, string> = {
   overall: "Overall Operations Summary",
-  procurement: "Procurement",
+  procurement: "Palay Buying",
   drying_schedules: "Drying Schedules",
   drying_transactions: "Drying Transactions",
   batches: "Batch Tracking",
   operational_costs: "Operational Costs",
   workers: "Workers",
   hauling: "Hauling",
-  sales: "Sales",
+  sales: "Palay Selling",
 };
 
 export function isReportModule(value: string): value is ReportModule {
