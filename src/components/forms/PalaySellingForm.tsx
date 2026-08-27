@@ -8,14 +8,25 @@ import type { Procurement } from "@/types/database";
 
 interface PalaySellingFormProps {
   initialBuyingRecords?: (Procurement & { palay_batches?: { id: string; status: string } | null })[];
+  prefillProcurementId?: string;
 }
 
-export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingFormProps) {
+export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurementId }: PalaySellingFormProps) {
   const supabase = createClient();
   const toast = useToast();
 
   // Selected records state
   const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
+
+  // Prefill effect
+  useEffect(() => {
+    if (prefillProcurementId && initialBuyingRecords.some((r) => r.id === prefillProcurementId)) {
+      setSelectedRecordIds((prev) => {
+        if (prev.includes(prefillProcurementId)) return prev;
+        return [...prev, prefillProcurementId];
+      });
+    }
+  }, [prefillProcurementId, initialBuyingRecords]);
   const [buyerName, setBuyerName] = useState("");
   const [truckPlate, setTruckPlate] = useState("");
   const [sellingUnitPrice, setSellingUnitPrice] = useState<string>("");
@@ -36,8 +47,10 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
   const [aggregatedDryingCost, setAggregatedDryingCost] = useState<number>(0);
   const [aggregatedProcurementExpenses, setAggregatedProcurementExpenses] = useState<number>(0);
 
-  // Individual batch drying cost lookup
+  // Individual batch drying cost & bags lookup
   const [batchDryingCosts, setBatchDryingCosts] = useState<Record<string, number>>({});
+  const [batchDryingBags, setBatchDryingBags] = useState<Record<string, number>>({});
+  const [totalWeightInput, setTotalWeightInput] = useState<string>("");
   const [isFetchingDrying, setIsFetchingDrying] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
@@ -48,45 +61,48 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
     );
   };
 
-  // Fetch completed drying costs for selected procurement batches
+  // Fetch completed drying metrics for ALL procurement batches on load
   useEffect(() => {
-    const fetchDryingCosts = async () => {
-      if (selectedRecordIds.length === 0) {
-        setBatchDryingCosts({});
-        return;
-      }
-
+    const fetchAllDryingData = async () => {
+      if (initialBuyingRecords.length === 0) return;
+      const ids = initialBuyingRecords.map((r) => r.id);
       setIsFetchingDrying(true);
       try {
         const { data: dryingTxs, error } = await supabase
           .from("transactions")
-          .select("buying_id, drying_cost")
+          .select("buying_id, drying_cost, bags")
           .eq("transaction_type", "drying")
-          .in("buying_id", selectedRecordIds);
+          .in("buying_id", ids);
 
         if (error) throw error;
 
         const costMap: Record<string, number> = {};
-        selectedRecordIds.forEach((id) => {
+        const bagsMap: Record<string, number> = {};
+        ids.forEach((id) => {
           costMap[id] = 0;
+          bagsMap[id] = 0;
         });
 
         dryingTxs?.forEach((tx) => {
           if (tx.buying_id) {
             costMap[tx.buying_id] = (costMap[tx.buying_id] || 0) + Number(tx.drying_cost || 0);
+            if (tx.bags) {
+              bagsMap[tx.buying_id] = Number(tx.bags);
+            }
           }
         });
 
         setBatchDryingCosts(costMap);
+        setBatchDryingBags(bagsMap);
       } catch (err) {
-        console.error("Failed to fetch drying costs:", err);
+        console.error("Failed to fetch drying metrics:", err);
       } finally {
         setIsFetchingDrying(false);
       }
     };
 
-    fetchDryingCosts();
-  }, [selectedRecordIds]);
+    fetchAllDryingData();
+  }, [initialBuyingRecords]);
 
   // Aggregate values from selected records
   useEffect(() => {
@@ -100,7 +116,10 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
       const rec = initialBuyingRecords.find((r) => r.id === id);
       if (!rec) return;
 
-      bagsSum += Number(rec.bags || 0);
+      // Use dried bags count from transactions if available, otherwise original bags from procurement
+      const driedBags = batchDryingBags[id];
+      bagsSum += driedBags && driedBags > 0 ? driedBags : Number(rec.bags || 0);
+
       weightSum += Number(rec.weight_kg || 0);
       buyingCostSum += Number(rec.total_amount ?? (rec.weight_kg * rec.price_per_kg));
       dryingCostSum += batchDryingCosts[id] || 0;
@@ -126,11 +145,15 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
     setAggregatedBuyingCost(buyingCostSum);
     setAggregatedDryingCost(dryingCostSum);
     setAggregatedProcurementExpenses(procurementExpensesSum);
-  }, [selectedRecordIds, batchDryingCosts, initialBuyingRecords]);
+
+    // Default the weight input to the sum of selected weights
+    setTotalWeightInput(weightSum > 0 ? weightSum.toString() : "");
+  }, [selectedRecordIds, batchDryingCosts, batchDryingBags, initialBuyingRecords]);
 
   // Calculate final tallies
   const unitPrice = Number(sellingUnitPrice) || 0;
-  const grossSellingAmount = aggregatedWeight * unitPrice;
+  const finalWeight = Number(totalWeightInput) || 0;
+  const grossSellingAmount = finalWeight * unitPrice;
 
   const additionalExpensesSum =
     (Number(additionalLabor) || 0) +
@@ -174,7 +197,10 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
         const rec = initialBuyingRecords.find((r) => r.id === id);
         if (!rec) continue;
 
-        const recBags = Number(rec.bags || 0);
+        // Use dried bags count from transactions if available, otherwise original bags from procurement
+        const driedBags = batchDryingBags[id];
+        const recBags = driedBags && driedBags > 0 ? driedBags : Number(rec.bags || 0);
+
         const recWeight = Number(rec.weight_kg || 0);
         const recBuyingCost = Number(rec.total_amount ?? (rec.weight_kg * rec.price_per_kg));
         const recDryingCost = batchDryingCosts[id] || 0;
@@ -196,11 +222,12 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
           }
         }
 
-        // Allocate a proportional share of additional selling expenses based on weight ratio
+        // Allocate final sold weight and selling expenses proportionally based on original weight ratios
         const weightRatio = aggregatedWeight > 0 ? recWeight / aggregatedWeight : 0;
         const allocatedAdditionalExpense = additionalExpensesSum * weightRatio;
+        const recAllocatedWeight = finalWeight * weightRatio;
 
-        const recGrossSale = recWeight * unitPrice;
+        const recGrossSale = recAllocatedWeight * unitPrice;
         const recTotalCostAndExpenses = recBuyingCost + recDryingCost + recProcurementExpenses + allocatedAdditionalExpense;
         const recNetProfit = recGrossSale - recTotalCostAndExpenses;
 
@@ -230,7 +257,7 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
           buyer_name: buyerName.trim(),
           truck_plate: truckPlate.trim() || rec.truck_plate || null,
           bags: recBags,
-          weight_kg: recWeight,
+          weight_kg: recAllocatedWeight,
           unit_price: unitPrice,
           sale_amount: recGrossSale,
           drying_cost: recDryingCost,
@@ -303,6 +330,14 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
 
       {/* 1. SELECT BATCHES (MULTI-SELECT CHECKBOX GRID) */}
       <div className="space-y-2">
+        {prefillProcurementId && (
+          <div className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/20 px-4 py-3 flex items-start gap-2.5 mb-3">
+            <Check className="h-5 w-5 text-[#009A44] dark:text-emerald-400 shrink-0" />
+            <div className="text-xs text-emerald-800 dark:text-emerald-300">
+              <strong>Pre-selected batch from Palay Buying:</strong> The relevant procurement record has been automatically selected for you below to prevent manual entry errors. You can add more batches if needed.
+            </div>
+          </div>
+        )}
         <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
           SELECT LINKED BATCH RECORDS / TRUCK SCALE LOTS <span className="text-rose-500">*</span>
         </label>
@@ -316,22 +351,20 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
               const isSelected = selectedRecordIds.includes(rec.id);
               const totalAmount = Number(rec.total_amount ?? (rec.weight_kg * rec.price_per_kg));
               const batchStatus = rec.palay_batches?.status || "procurement";
-              
+
               return (
                 <div
                   key={rec.id}
                   onClick={() => handleToggleRecord(rec.id)}
-                  className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                    isSelected
-                      ? "border-[#009A44] bg-emerald-50/40 dark:bg-[#009A44]/10 dark:border-emerald-700"
-                      : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                  }`}
+                  className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${isSelected
+                    ? "border-[#009A44] bg-emerald-50/40 dark:bg-[#009A44]/10 dark:border-emerald-700"
+                    : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                    }`}
                 >
-                  <div className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
-                    isSelected
-                      ? "bg-[#009A44] border-[#009A44] text-white"
-                      : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  }`}>
+                  <div className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${isSelected
+                    ? "bg-[#009A44] border-[#009A44] text-white"
+                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                    }`}>
                     {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -339,16 +372,15 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
                       <span className="text-sm font-bold text-slate-900 dark:text-white uppercase truncate">
                         {rec.farmer_name}
                       </span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
-                        batchStatus === "storage"
-                          ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-400"
-                          : "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-400"
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${batchStatus === "storage"
+                        ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-400"
+                        : "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-400"
+                        }`}>
                         {batchStatus === "storage" ? "DRIED STOCK" : "RAW PROC"}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {rec.variety} · {rec.bags} bags · {rec.weight_kg?.toLocaleString()} kg
+                      {rec.variety} · {batchDryingBags[rec.id] && batchDryingBags[rec.id] > 0 ? `${batchDryingBags[rec.id]} dried bags` : `${rec.bags} bags`} · {rec.weight_kg?.toLocaleString()} kg
                     </p>
                     <div className="flex justify-between items-center mt-2 border-t border-slate-100 dark:border-slate-800/60 pt-1 text-xs">
                       <span className="font-semibold text-slate-600 dark:text-slate-400">Cost: ₱{totalAmount.toLocaleString()}</span>
@@ -397,6 +429,27 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
             />
             <Truck className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
           </div>
+        </div>
+
+        {/* Total Sale Weight (KG) */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
+            TOTAL SALE WEIGHT (KG) <span className="text-rose-500">*</span>
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            placeholder="E.G. 15000"
+            value={totalWeightInput}
+            onChange={(e) => setTotalWeightInput(e.target.value)}
+            className="w-full h-11 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 font-bold"
+            required
+          />
+          {selectedRecordIds.length > 0 && (
+            <p className="text-[11px] text-slate-500">
+              Default sum: <strong>{aggregatedWeight.toLocaleString()} kg</strong>. You can manually edit this final sold weight.
+            </p>
+          )}
         </div>
 
         {/* Selling Unit Price */}
@@ -556,7 +609,7 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
                   const recWeight = Number(rec.weight_kg || 0);
                   const recBuyingCost = Number(rec.total_amount ?? (rec.weight_kg * rec.price_per_kg));
                   const recDryingCost = batchDryingCosts[id] || 0;
-                  
+
                   let recProcurementExpenses = 0;
                   if (rec.notes) {
                     try {
@@ -572,19 +625,24 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
                     }
                   }
 
+
                   const weightRatio = aggregatedWeight > 0 ? recWeight / aggregatedWeight : 0;
                   const allocatedSellingExpense = additionalExpensesSum * weightRatio;
-                  const recGrossSale = recWeight * unitPrice;
+                  const recAllocatedWeight = (Number(totalWeightInput) || 0) * weightRatio;
+                  const recGrossSale = recAllocatedWeight * (Number(sellingUnitPrice) || 0);
                   const recNetTally = recGrossSale - (recBuyingCost + recDryingCost + recProcurementExpenses + allocatedSellingExpense);
                   const recProfit = recNetTally >= 0;
+
+                  const driedBags = batchDryingBags[id];
+                  const finalBags = driedBags && driedBags > 0 ? driedBags : Number(rec.bags || 0);
 
                   return (
                     <tr key={id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-3 py-2 font-bold uppercase text-slate-800 dark:text-slate-200">
                         {rec.farmer_name} ({rec.variety})
                       </td>
-                      <td className="px-3 py-2 text-center font-semibold">{rec.bags}</td>
-                      <td className="px-3 py-2 text-right font-medium">{recWeight.toLocaleString()}</td>
+                      <td className="px-3 py-2 text-center font-semibold">{finalBags}</td>
+                      <td className="px-3 py-2 text-right font-medium">{recAllocatedWeight.toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
                       <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400">₱{recBuyingCost.toLocaleString()}</td>
                       <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400">₱{recDryingCost.toLocaleString()}</td>
                       <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400">₱{recProcurementExpenses.toLocaleString()}</td>
@@ -593,11 +651,10 @@ export function PalaySellingForm({ initialBuyingRecords = [] }: PalaySellingForm
                         ₱{recGrossSale.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="px-3 py-2 text-center">
-                        <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
-                          recProfit
-                            ? "bg-emerald-100 text-[#009A44] dark:bg-emerald-950 dark:text-emerald-400"
-                            : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-400"
-                        }`}>
+                        <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${recProfit
+                          ? "bg-emerald-100 text-[#009A44] dark:bg-emerald-950 dark:text-emerald-400"
+                          : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-400"
+                          }`}>
                           {recProfit ? "+" : ""}₱{recNetTally.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                         </span>
                       </td>

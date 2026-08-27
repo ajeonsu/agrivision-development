@@ -111,13 +111,13 @@ export default async function ProcurementPage() {
                           {batchStatus === "procurement" && (
                             <>
                               <Link
-                                href={`/drying?tab=monitoring&load_procurement_id=${row.id}`}
+                                href={`/drying?tab=buying_drying&procurement_id=${row.id}`}
                                 className="inline-flex items-center gap-1 rounded-lg bg-[#E8A817] hover:bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white uppercase transition-all"
                               >
                                 Drying Operation ➔
                               </Link>
                               <Link
-                                href={`/sales`}
+                                href={`/sales?prefill_procurement_id=${row.id}`}
                                 className="inline-flex items-center gap-1 rounded-lg bg-[#009A44] hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white uppercase transition-all"
                               >
                                 Direct Sell ➔
@@ -135,7 +135,7 @@ export default async function ProcurementPage() {
                                 📦 In Stock (Dried)
                               </span>
                               <Link
-                                href={`/sales`}
+                                href={`/sales?prefill_procurement_id=${row.id}`}
                                 className="inline-flex items-center gap-1 rounded-lg bg-[#009A44] hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white uppercase transition-all"
                               >
                                 Sell Now ➔

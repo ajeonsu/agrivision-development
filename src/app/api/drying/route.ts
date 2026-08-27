@@ -12,6 +12,8 @@ const scheduleSchema = z.object({
   time_slot_end: z.string(),
   drying_method: z.enum(["mechanical", "solar"]),
   dryer_unit: z.string().default("default"),
+  renter_name: z.string().optional().nullable(),
+  moisture_before: z.coerce.number().min(0).max(100).optional().nullable(),
   status: z
     .enum(["scheduled", "in_progress", "completed", "cancelled"])
     .optional(),
@@ -36,6 +38,12 @@ const updateStatusSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(["scheduled", "in_progress", "completed", "cancelled"]),
   next_step: z.enum(["storage", "selling"]).optional(),
+  // Fields updatable when transitioning to in_progress (load)
+  time_slot_start: z.string().optional(),
+  // Fields updatable when transitioning to completed (finish)
+  time_slot_end: z.string().optional(),
+  moisture_after: z.coerce.number().min(0).max(100).optional(),
+  final_notes: z.string().optional(),
 });
 
 const bodySchema = z.union([
@@ -52,20 +60,13 @@ export async function GET(request: Request) {
   const from = searchParams.get("from");
   const to = searchParams.get("to");
 
-  // Operational Monitoring view (Active Dryer Slots + Un-dried Procurement Batches)
+  // ── LIVE MONITORING: only in_progress dryer floor slots ──────────────────
   if (kind === "monitoring") {
-    const [schedulesRes, buyingRes] = await Promise.all([
-      supabase
-        .from("drying_schedules")
-        .select("*, palay_batches(id, batch_code)")
-        .in("status", ["in_progress", "scheduled"])
-        .order("scheduled_date", { ascending: true }),
-      supabase
-        .from("transactions")
-        .select("id, batch_id, bags, moisture_before, notes, palay_batches(id, batch_code)")
-        .eq("transaction_type", "palay_buying")
-        .eq("status", "pending_drying"),
-    ]);
+    const schedulesRes = await supabase
+      .from("drying_schedules")
+      .select("*, palay_batches(id, batch_code)")
+      .eq("status", "in_progress")
+      .order("scheduled_date", { ascending: true });
 
     if (schedulesRes.error) {
       return NextResponse.json({ error: schedulesRes.error.message }, { status: 500 });
@@ -73,9 +74,136 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       activeSchedules: schedulesRes.data ?? [],
-      pendingBuyingTransactions: buyingRes.data ?? [],
+      pendingBuyingTransactions: [],
     });
   }
+
+  // ── BUYING QUEUE: unscheduled procurements + scheduled buying batches ─────
+  if (kind === "buying_queue") {
+    const [scheduledRes, procurementRes] = await Promise.all([
+      supabase
+        .from("drying_schedules")
+        .select("*, palay_batches(id, batch_code, variety)")
+        .in("status", ["scheduled"])
+        .not("batch_id", "is", null)
+        .order("scheduled_date", { ascending: true }),
+      supabase
+        .from("procurement")
+        .select("*, palay_batches(id, status)")
+        .eq("is_sold", false)
+        .order("procured_at", { ascending: false }),
+    ]);
+
+    if (scheduledRes.error) {
+      return NextResponse.json({ error: scheduledRes.error.message }, { status: 500 });
+    }
+
+    const allProcs = procurementRes.data ?? [];
+    const scheduledBatchIds = new Set(
+      (scheduledRes.data ?? []).map((s) => s.batch_id).filter(Boolean)
+    );
+
+    // Only show procurement records that are not yet scheduled for drying
+    const unscheduledProcurements = allProcs.filter((p) => {
+      // If it has a batch_id and that batch is already scheduled, filter it out
+      if (p.batch_id && scheduledBatchIds.has(p.batch_id)) {
+        return false;
+      }
+      // Check the batch status if available.
+      // If the batch status is not 'procurement' (e.g. already in 'drying' or 'storage'),
+      // then it's already past the scheduling queue, so filter it out.
+      // If there is no batch or status is null, show it.
+      const batchStatus = (p as any).palay_batches?.status;
+      return !batchStatus || batchStatus === "procurement";
+    });
+
+    return NextResponse.json({
+      scheduledBuyingBatches: scheduledRes.data ?? [],
+      unscheduledProcurements,
+    });
+  }
+
+  // ── RENTAL QUEUE: scheduled rental (DRYING_ONLY) sessions ────────────────
+  if (kind === "rental_queue") {
+    const { data, error } = await supabase
+      .from("drying_schedules")
+      .select("*")
+      .eq("status", "scheduled")
+      .is("batch_id", null)
+      .not("renter_name", "is", null)
+      .order("scheduled_date", { ascending: true });
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ scheduledRentalSessions: data ?? [] });
+  }
+
+  // ── PENDING FOR SLOT: all scheduled sessions (for LOAD modal dropdown) ────
+  if (kind === "pending_for_slot") {
+    const slot = searchParams.get("slot") ?? "";
+
+    const { data, error } = await supabase
+      .from("drying_schedules")
+      .select("*, palay_batches(id, batch_code, variety, procurement(id, farmer_name, bags, weight_kg, moisture_percent))")
+      .eq("status", "scheduled")
+      .order("scheduled_date", { ascending: true });
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    // Filter by dryer unit similarity
+    const slotNorm = slot.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const filtered = slotNorm
+      ? (data ?? []).filter((s) => {
+          const dbNorm = (s.dryer_unit ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+          return dbNorm.includes(slotNorm) || slotNorm.includes(dbNorm);
+        })
+      : data ?? [];
+
+    return NextResponse.json({ pendingSchedules: filtered });
+  }
+
+  // ── LAST OR: suggest next sequential OR number ────────────────────────────
+  if (kind === "last_or") {
+    const { data } = await supabase
+      .from("transactions")
+      .select("notes, created_at")
+      .eq("transaction_type", "drying")
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    let lastOrNumber = "";
+    for (const tx of data ?? []) {
+      try {
+        const parsed = typeof tx.notes === "string" ? JSON.parse(tx.notes) : tx.notes;
+        if (parsed?.is_rental && parsed?.receipt_no) {
+          lastOrNumber = String(parsed.receipt_no);
+          break;
+        }
+      } catch {
+        // ignore malformed notes
+      }
+    }
+
+    let suggestedOr = "";
+    if (lastOrNumber) {
+      const match = lastOrNumber.match(/(\d+)$/);
+      if (match) {
+        const nextNum = parseInt(match[1], 10) + 1;
+        suggestedOr = lastOrNumber.replace(
+          /\d+$/,
+          String(nextNum).padStart(match[1].length, "0")
+        );
+      } else {
+        suggestedOr = lastOrNumber + "-1";
+      }
+    } else {
+      const year = new Date().getFullYear();
+      suggestedOr = `OR-${year}-0001`;
+    }
+
+    return NextResponse.json({ lastOrNumber, suggestedOr });
+  }
+
+  // ── AVERAGES ──────────────────────────────────────────────────────────────
   if (kind === "averages") {
     const { data: txs, error } = await supabase
       .from("transactions")
@@ -96,30 +224,27 @@ export async function GET(request: Request) {
         low: { sumBefore: 0, sumAfter: 0, count: 0 },
         med: { sumBefore: 0, sumAfter: 0, count: 0 },
         high: { sumBefore: 0, sumAfter: 0, count: 0 },
-      }
+      },
     };
 
-    (txs || []).forEach(tx => {
+    (txs || []).forEach((tx) => {
       const before = Number(tx.moisture_before);
       const after = Number(tx.moisture_after);
-      const method = tx.drying_method as "mechanical" | "solar";
-      
-      if (!before || !after || !method || !averages[method]) return;
-
+      const m = tx.drying_method as "mechanical" | "solar";
+      if (!before || !after || !m || !averages[m]) return;
       let range: "low" | "med" | "high" = "med";
       if (before < 20) range = "low";
       else if (before >= 24) range = "high";
-
-      averages[method][range].sumBefore += before;
-      averages[method][range].sumAfter += after;
-      averages[method][range].count += 1;
+      averages[m][range].sumBefore += before;
+      averages[m][range].sumAfter += after;
+      averages[m][range].count += 1;
     });
 
     const result = Object.keys(averages).reduce((acc, mKey) => {
-      const method = mKey as "mechanical" | "solar";
-      acc[method] = Object.keys(averages[method]).reduce((subAcc, rKey) => {
+      const m = mKey as "mechanical" | "solar";
+      acc[m] = Object.keys(averages[m]).reduce((subAcc, rKey) => {
         const range = rKey as "low" | "med" | "high";
-        const group = averages[method][range];
+        const group = averages[m][range];
         subAcc[range] = {
           avg_before: group.count > 0 ? Number((group.sumBefore / group.count).toFixed(1)) : 0,
           avg_after: group.count > 0 ? Number((group.sumAfter / group.count).toFixed(1)) : 0,
@@ -133,6 +258,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ averages: result });
   }
 
+  // ── TRANSACTION LIST ──────────────────────────────────────────────────────
   if (kind === "transaction") {
     let query = supabase
       .from("transactions")
@@ -149,6 +275,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ data });
   }
 
+  // ── DEFAULT: schedule list ────────────────────────────────────────────────
   let query = supabase
     .from("drying_schedules")
     .select("*, palay_batches(batch_code)")
@@ -188,12 +315,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  // Update batch schedule status (e.g. mark IN_PROGRESS on load, COMPLETED on unload)
+  // ── UPDATE SCHEDULE STATUS ────────────────────────────────────────────────
   if (parsed.data.kind === "update_status") {
-    const { id, status, next_step } = parsed.data.payload;
+    const { id, status, next_step, time_slot_start, time_slot_end, moisture_after, final_notes } =
+      parsed.data.payload;
+
+    const updatePayload: Record<string, unknown> = { status };
+    if (time_slot_start) updatePayload.time_slot_start = time_slot_start;
+    if (time_slot_end) updatePayload.time_slot_end = time_slot_end;
+    if (final_notes) updatePayload.notes = final_notes;
+
     const { data: sched, error: schedError } = await supabase
       .from("drying_schedules")
-      .update({ status })
+      .update(updatePayload)
       .eq("id", id)
       .select("*, palay_batches(id)")
       .single();
@@ -202,26 +336,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: schedError.message }, { status: 500 });
     }
 
-    if (status === "completed" && next_step && sched.batch_id) {
-      const { error: batchError } = await supabase
-        .from("palay_batches")
-        .update({ status: next_step })
-        .eq("id", sched.batch_id);
-
-      if (batchError) {
-        return NextResponse.json({ error: batchError.message }, { status: 500 });
+    // Transition palay_batch status alongside the drying schedule status
+    if (sched.batch_id) {
+      if (status === "in_progress") {
+        // Batch is now being dried — update to 'drying'
+        await supabase
+          .from("palay_batches")
+          .update({ status: "drying" })
+          .eq("id", sched.batch_id);
+      } else if (status === "completed") {
+        const batchNextStatus = next_step ?? "storage";
+        await supabase
+          .from("palay_batches")
+          .update({ status: batchNextStatus })
+          .eq("id", sched.batch_id);
       }
     }
+
     return NextResponse.json({ data: sched });
   }
 
+  // ── CREATE SCHEDULE ───────────────────────────────────────────────────────
   if (parsed.data.kind === "schedule") {
     const payload = parsed.data.payload;
     const { data: existing } = await supabase
       .from("drying_schedules")
-      .select(
-        "id, scheduled_date, time_slot_start, time_slot_end, dryer_unit, status"
-      )
+      .select("id, scheduled_date, time_slot_start, time_slot_end, dryer_unit, status")
       .eq("scheduled_date", payload.scheduled_date)
       .eq("dryer_unit", payload.dryer_unit)
       .neq("status", "cancelled");
@@ -250,6 +390,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ data }, { status: 201 });
   }
 
+  // ── INSERT DRYING TRANSACTION ─────────────────────────────────────────────
   const payload = parsed.data.payload;
   const { data, error } = await supabase
     .from("transactions")

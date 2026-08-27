@@ -11,10 +11,12 @@ const procurementSchema = z.object({
     z.string().regex(/^\d{11}$/, "Contact number must be exactly 11 digits").optional().nullable()
   ),
   agent_name: z.preprocess((val) => (val === "" ? null : val), z.string().optional().nullable()),
-  truck_plate: z.preprocess(
-    (val) => (typeof val === "string" && val.trim() ? val.trim().toUpperCase() : null),
-    z.string().regex(/^[A-Z0-9]{2,4}-[A-Z0-9]{3,4}$/, "Truck plate must follow ABC-1234 format").optional().nullable()
-  ),
+  truck_plate: z.preprocess((val) => {
+    if (typeof val !== "string" || !val.trim()) return null;
+    const formatted = val.trim().toUpperCase();
+    // Automatically auto-insert hyphen if user enters "ABC 1234" or "ABC1234"
+    return formatted.replace(/^([A-Z0-9]{2,4})[\s-]*([A-Z0-9]{3,4})$/, "$1-$2");
+  }, z.string().regex(/^[A-Z0-9]{2,4}-[A-Z0-9]{3,4}$/, "Truck plate must follow ABC-1234 format").optional().nullable()),
   truck_type: z.preprocess((val) => (val === "" ? null : val), z.string().optional().nullable()),
   bags: z.preprocess(
     (val) => (val === "" || val === null || val === undefined ? null : Number(val)),
@@ -81,8 +83,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const computedTotal = Number((parsed.data.weight_kg * parsed.data.price_per_kg).toFixed(2));
-  
   let finalBatchId = parsed.data.batch_id;
   if (!finalBatchId) {
     const generatedBatchCode = `BATCH-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -103,10 +103,12 @@ export async function POST(request: Request) {
     finalBatchId = newBatch.id;
   }
 
+  const { truck_type, ...procurementData } = parsed.data;
+
+  // Omitted total_amount so Postgres calculates it automatically
   const insertPayload = {
-    ...parsed.data,
+    ...procurementData,
     batch_id: finalBatchId,
-    total_amount: computedTotal,
     procured_at: parsed.data.procured_at || new Date().toISOString(),
     is_sold: false,
     created_by: user.id,

@@ -48,7 +48,7 @@ export function PalayBuyingForm() {
   const [farmerName, setFarmerName] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [palayVariety, setPalayVariety] = useState("RC 222");
-  
+
   // Weights (Default 53kg per kaban, editable)
   const [noOfBags, setNoOfBags] = useState<string>("");
   const [weightPerBag, setWeightPerBag] = useState<string>("53");
@@ -110,33 +110,38 @@ export function PalayBuyingForm() {
       toast.error("Please fill in all required fields (Farmer, Variety, Bags, Weight, Unit Price, and Truck Plate).");
       return;
     }
-
     setIsSaving(true);
     try {
       const expensesPayload = {
         rate_per_move: Number(ratePerMove) || 5,
         no_of_laborers: Number(noOfLaborers) || 0,
-        labor_expense: moveCost,
+        labor_expense: moveCost || 0,
         food_expense: Number(foodExpense) || 0,
         trucking_expense: Number(truckingExpense) || 0,
         diesel_expense: Number(dieselExpense) || 0,
         driver_fee: Number(driverFee) || 0,
         other_expenses: Number(otherExpenses) || 0,
-        total_buying_expenses: totalBuyingExpenses,
+        total_buying_expenses: totalBuyingExpenses || 0,
       };
+
+      const mcVal = moistureContent ? parseFloat(moistureContent) : null;
+      const formattedTruckPlate = truckPlate
+        .trim()
+        .toUpperCase()
+        .replace(/^([A-Z]{3})\s*(\d{3,4})$/, "$1-$2");
 
       const payload = {
         farmer_name: farmerName.trim(),
         farmer_contact: contactNumber.trim() ? contactNumber.trim() : null,
-        truck_plate: truckPlate.trim(),
+        truck_plate: formattedTruckPlate,
         truck_type: selectedTruck,
-        bags: Number(noOfBags),
+        bags: Number(noOfBags) || 0,
         variety: palayVariety.trim(),
-        weight_kg: Number(weightKg),
-        moisture_percent: moistureContent ? Number(moistureContent) : null,
-        price_per_kg: Number(buyingUnitPrice),
-        season: "2026 Dry Season", // fallback default
-        procured_at: dateProcured,
+        weight_kg: Number(weightKg) || 0,
+        moisture_percent: mcVal !== null && !isNaN(mcVal) ? mcVal : null,
+        price_per_kg: Number(buyingUnitPrice) || 0,
+        season: "2026 Dry Season",
+        procured_at: dateProcured ? new Date(dateProcured).toISOString() : new Date().toISOString(),
         notes: JSON.stringify(expensesPayload),
       };
 
@@ -145,20 +150,26 @@ export function PalayBuyingForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-
       const data = await res.json();
+
       if (!res.ok) {
-        throw new Error(data.error?.message || data.error || "Failed to save record");
+        // Safely extract string message from error object or array
+        const errorMsg =
+          typeof data.error === "object"
+            ? data.error?.message || data.error?.details || JSON.stringify(data.error)
+            : data.error || "Failed to save record";
+
+        throw new Error(errorMsg);
       }
 
       toast.success("Palay Buying record saved successfully!");
-      setNewProcurementId(data.data.id);
+      setNewProcurementId(data.data?.id || data.id);
 
       // Trigger the custom modal prompt
       setConfirmDryingOpen(true);
     } catch (err: any) {
-      console.error(err);
-      toast.error(`Error: ${err.message}`);
+      console.error("Save Error:", err);
+      toast.error(err.message || "An unexpected error occurred.");
     } finally {
       setIsSaving(false);
     }

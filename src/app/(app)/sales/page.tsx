@@ -8,8 +8,17 @@ import type { Procurement } from "@/types/database";
 
 export const revalidate = 0;
 
-export default async function SalesPage() {
+export default async function SalesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const session = await getSessionProfile();
+  const resolvedParams = await searchParams;
+  const prefillProcurementId =
+    typeof resolvedParams.prefill_procurement_id === "string"
+      ? resolvedParams.prefill_procurement_id
+      : undefined;
   const supabase = await createClient();
   const canEdit = session && canManageRecords(session.profile.role);
 
@@ -46,7 +55,12 @@ export default async function SalesPage() {
       />
 
       {/* Input Form */}
-      {canEdit ? <PalaySellingForm initialBuyingRecords={procurementList} /> : null}
+      {canEdit ? (
+        <PalaySellingForm
+          initialBuyingRecords={procurementList}
+          prefillProcurementId={prefillProcurementId}
+        />
+      ) : null}
 
       {/* PALAY SELLING TABLE */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm space-y-4 p-6">
