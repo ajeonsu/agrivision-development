@@ -9,6 +9,7 @@ import {
   Users,
   Wallet,
   Wrench,
+  Zap,
   X,
 } from "lucide-react";
 import type { ResourceItem } from "@/lib/resources/types";
@@ -38,6 +39,7 @@ const COST_FILTERS = [
   { id: "labor", label: "Labor" },
   { id: "fuel", label: "Fuel" },
   { id: "maintenance", label: "Maintenance" },
+  { id: "electric", label: "Utilities" },
 ] as const;
 
 type CostFilterId = (typeof COST_FILTERS)[number]["id"];
@@ -52,6 +54,7 @@ const CATEGORY_OPTIONS: {
     { id: "labor", label: "Labor", dbValue: "labor", icon: Users },
     { id: "fuel", label: "Fuel", dbValue: "diesel", icon: Fuel },
     { id: "maintenance", label: "Maintenance", dbValue: "maintenance", icon: Wrench },
+    { id: "electric", label: "Utilities (Electric / Water)", dbValue: "electric", icon: Zap },
   ];
 
 // ── Main merged component ──────────────────────────────────────
@@ -75,7 +78,7 @@ export function ResourcesCostsView({
     alertCount: number;
   };
   costRecords: CostRecord[];
-  costSummary: { total: number; labor: number; fuel: number; maintenance: number };
+  costSummary: { total: number; labor: number; fuel: number; maintenance: number; electric: number };
   monthlyCosts: { name: string; labor: number; fuel: number; maintenance: number }[];
   canEdit: boolean;
   today: string;

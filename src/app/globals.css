@@ -74,14 +74,10 @@ body {
 
 /* Responsive Font Scaling for Target Demographic */
 html {
-  font-size: 1.125rem; /* 18px - Larger for Mobile by default */
+  font-size: 1rem; /* 16px - Default font size */
+  transition: font-size 0.2s ease;
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 1rem; /* 16px - Normal on laptop/desktop */
-  }
-  html.font-size-large {
-    font-size: 1.125rem; /* 18px - Large on laptop/desktop if enabled in settings */
-  }
+html.font-size-large {
+  font-size: 1.125rem; /* 18px - Large font size (High Legibility) */
 }

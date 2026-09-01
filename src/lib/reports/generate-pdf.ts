@@ -87,13 +87,15 @@ export function buildReportPdf(
     autoTable(doc, {
       startY,
       head: [
-        ["Date", "Farmer", "Variety", "Kg", "Moisture %", "Price/kg", "Total", "Season"],
+        ["Date", "Farmer", "Variety", "Plate", "Bags", "Weight (kg)", "Moisture %", "Price/kg", "Total", "Season"],
       ],
-      body: data.rows.map((r) => [
+      body: (data.rows as any[]).map((r) => [
         r.procured_at,
         r.farmer_name,
         r.variety,
-        String(r.weight_kg),
+        r.truck_plate ?? "—",
+        r.bags != null ? Number(r.bags).toLocaleString() : "—",
+        Number(r.weight_kg).toLocaleString(),
         r.moisture_percent != null ? String(r.moisture_percent) : "—",
         peso(Number(r.price_per_kg)),
         peso(Number(r.total_amount)),
@@ -207,17 +209,19 @@ export function buildReportPdf(
       styles: { fontSize: 7 },
     });
   } else if (data.kind === "sales") {
-    const total = data.rows.reduce((a, r) => a + Number(r.sale_amount ?? 0), 0);
+    const total = (data.rows as any[]).reduce((a, r) => a + Number(r.sale_amount ?? 0), 0);
     doc.setFontSize(10);
     doc.text(`Total sales: ${peso(total)}`, 14, startY);
     startY += 6;
     autoTable(doc, {
       startY,
-      head: [["Date", "Buyer", "Kg", "Unit price", "Amount", "Season"]],
-      body: data.rows.map((r) => [
+      head: [["Date", "Buyer", "Plate", "Bags", "Weight (kg)", "Unit price", "Amount", "Season"]],
+      body: (data.rows as any[]).map((r) => [
         r.transaction_date,
         r.buyer_name ?? "—",
-        r.weight_kg != null ? String(r.weight_kg) : "—",
+        r.truck_plate ?? "—",
+        r.bags != null ? Number(r.bags).toLocaleString() : "—",
+        r.weight_kg != null ? Number(r.weight_kg).toLocaleString() : "—",
         r.unit_price != null ? peso(Number(r.unit_price)) : "—",
         r.sale_amount != null ? peso(Number(r.sale_amount)) : "—",
         r.season ?? "—",

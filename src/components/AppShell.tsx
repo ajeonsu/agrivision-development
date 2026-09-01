@@ -82,7 +82,7 @@ export function AppShell({
   const pathname = usePathname();
 
   return (
-    <div className="flex min-h-screen w-full bg-slate-100">
+    <div className="flex min-h-screen w-full bg-[var(--surface)] text-[var(--foreground)]">
       {/* ── Desktop Sidebar (always visible md+) ── */}
       <div className="hidden md:flex">
         <AppSidebar role={role} fullName={fullName} />

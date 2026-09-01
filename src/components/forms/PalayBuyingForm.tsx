@@ -66,6 +66,7 @@ export function PalayBuyingForm() {
   const [dieselExpense, setDieselExpense] = useState<string>("");
   const [driverFee, setDriverFee] = useState<string>("");
   const [otherExpenses, setOtherExpenses] = useState<string>("");
+  const [otherExpensesDescription, setOtherExpensesDescription] = useState<string>("");
 
   // UI state
   const [isSaving, setIsSaving] = useState(false);
@@ -110,6 +111,10 @@ export function PalayBuyingForm() {
       toast.error("Please fill in all required fields (Farmer, Variety, Bags, Weight, Unit Price, and Truck Plate).");
       return;
     }
+    if (Number(otherExpenses) > 0 && !otherExpensesDescription.trim()) {
+      toast.error("Please provide a description for Other Expenses.");
+      return;
+    }
     setIsSaving(true);
     try {
       const expensesPayload = {
@@ -121,6 +126,7 @@ export function PalayBuyingForm() {
         diesel_expense: Number(dieselExpense) || 0,
         driver_fee: Number(driverFee) || 0,
         other_expenses: Number(otherExpenses) || 0,
+        other_expenses_description: Number(otherExpenses) > 0 ? otherExpensesDescription.trim() : "",
         total_buying_expenses: totalBuyingExpenses || 0,
       };
 
@@ -442,13 +448,21 @@ export function PalayBuyingForm() {
           <div className="flex items-center gap-2">
             <Calculator className="h-4 w-4 text-slate-500 dark:text-slate-400" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              OTHER BUYING OPERATIONAL EXPENSES
+              BUYING OPERATIONAL EXPENSES (GASTOS SA PAGBILI)
             </h3>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
-                FOOD EXPENSE
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                LABOR / MOVE (₱)
+              </label>
+              <div className="w-full h-10 px-3 flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-bold text-sm select-none">
+                ₱{moveCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                FOOD (₱)
               </label>
               <input
                 type="number"
@@ -459,8 +473,8 @@ export function PalayBuyingForm() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
-                TRUCKING EXPENSE
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                TRUCKING (₱)
               </label>
               <input
                 type="number"
@@ -471,8 +485,8 @@ export function PalayBuyingForm() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
-                DIESEL EXPENSE
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                DIESEL (₱)
               </label>
               <input
                 type="number"
@@ -483,8 +497,8 @@ export function PalayBuyingForm() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
-                DRIVER FEE
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                DRIVER (₱)
               </label>
               <input
                 type="number"
@@ -495,8 +509,8 @@ export function PalayBuyingForm() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
-                OTHER EXPENSES
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+                OTHER (₱)
               </label>
               <input
                 type="number"
@@ -506,6 +520,22 @@ export function PalayBuyingForm() {
                 className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
+
+            {Number(otherExpenses) > 0 && (
+              <div className="space-y-1.5 col-span-2 md:col-span-6 animate-fadeIn">
+                <label className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 block">
+                  Please specify what the other expenses are: <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="E.g., Special permits, plastic tarps, extra ropes..."
+                  value={otherExpensesDescription}
+                  onChange={(e) => setOtherExpensesDescription(e.target.value)}
+                  className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-amber-500"
+                  required
+                />
+              </div>
+            )}
           </div>
         </div>
 

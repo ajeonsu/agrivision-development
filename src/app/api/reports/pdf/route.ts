@@ -17,6 +17,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Restrict staff from accessing reports
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile || profile.role === "staff") {
+    return NextResponse.json({ error: "Forbidden — Reports are restricted to Owners and Admins." }, { status: 403 });
+  }
+
   const { searchParams } = new URL(request.url);
   const moduleParam = searchParams.get("module") ?? "overall";
   if (!isReportModule(moduleParam)) {

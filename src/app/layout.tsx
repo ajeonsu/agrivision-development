@@ -34,7 +34,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body
-        className="min-h-screen bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-slate-100 antialiased"
+        className="min-h-screen bg-[var(--surface)] text-[var(--foreground)] antialiased"
         suppressHydrationWarning
       >
         <Providers>

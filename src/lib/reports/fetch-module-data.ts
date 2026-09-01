@@ -41,7 +41,7 @@ export async function fetchReportModuleData(
       const { data } = await supabase
         .from("procurement")
         .select(
-          "procured_at, farmer_name, variety, weight_kg, moisture_percent, price_per_kg, total_amount, season"
+          "procured_at, farmer_name, variety, truck_plate, bags, weight_kg, moisture_percent, price_per_kg, total_amount, season"
         )
         .gte("procured_at", start)
         .lte("procured_at", end)
@@ -111,7 +111,7 @@ export async function fetchReportModuleData(
       const { data } = await supabase
         .from("transactions")
         .select(
-          "transaction_date, buyer_name, weight_kg, unit_price, sale_amount, season"
+          "transaction_date, buyer_name, truck_plate, bags, weight_kg, unit_price, sale_amount, season"
         )
         .eq("transaction_type", "sale")
         .gte("transaction_date", start)

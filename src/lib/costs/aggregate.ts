@@ -1,4 +1,4 @@
-export type CostDisplayGroup = "labor" | "fuel" | "maintenance";
+﻿export type CostDisplayGroup = "labor" | "fuel" | "maintenance" | "electric";
 
 export type CostRecord = {
   id: string;
@@ -16,6 +16,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function toDisplayGroup(category: string): CostDisplayGroup {
   if (category === "labor") return "labor";
   if (category === "maintenance") return "maintenance";
+  if (category === "electric") return "electric";
   return "fuel";
 }
 
@@ -27,6 +28,8 @@ export function categoryLabel(group: CostDisplayGroup): string {
       return "Fuel";
     case "maintenance":
       return "Maintenance";
+    case "electric":
+      return "Utilities";
   }
 }
 
@@ -70,11 +73,15 @@ export function costSummary(records: CostRecord[]) {
   const maintenance = records
     .filter((r) => r.displayGroup === "maintenance")
     .reduce((a, r) => a + r.amount, 0);
+  const electric = records
+    .filter((r) => r.displayGroup === "electric")
+    .reduce((a, r) => a + r.amount, 0);
   return {
-    total: labor + fuel + maintenance,
+    total: labor + fuel + maintenance + electric,
     labor,
     fuel,
     maintenance,
+    electric,
   };
 }
 
@@ -85,6 +92,7 @@ export function monthlyCostStacks(records: CostRecord[], year: number, monthCoun
     labor: 0,
     fuel: 0,
     maintenance: 0,
+    electric: 0,
   }));
 
   for (const r of records) {

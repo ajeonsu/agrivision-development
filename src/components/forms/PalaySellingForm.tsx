@@ -39,6 +39,7 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
   const [additionalDiesel, setAdditionalDiesel] = useState<string>("");
   const [additionalDriver, setAdditionalDriver] = useState<string>("");
   const [additionalOther, setAdditionalOther] = useState<string>("");
+  const [additionalOtherDescription, setAdditionalOtherDescription] = useState<string>("");
 
   // Auto-calculated aggregated states
   const [aggregatedBags, setAggregatedBags] = useState<number>(0);
@@ -186,6 +187,10 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
       toast.error("Please enter a valid Selling Unit Price.");
       return;
     }
+    if (Number(additionalOther) > 0 && !additionalOtherDescription.trim()) {
+      toast.error("Please provide a description for Other Selling Expenses.");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -246,6 +251,7 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
             diesel: (Number(additionalDiesel) || 0) * weightRatio,
             driver: (Number(additionalDriver) || 0) * weightRatio,
             other: (Number(additionalOther) || 0) * weightRatio,
+            other_description: Number(additionalOther) > 0 ? additionalOtherDescription.trim() : "",
           }
         });
 
@@ -300,6 +306,7 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
       setAdditionalDiesel("");
       setAdditionalDriver("");
       setAdditionalOther("");
+      setAdditionalOtherDescription("");
 
       // Reload page data
       window.location.reload();
@@ -571,6 +578,22 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
               className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
             />
           </div>
+
+          {Number(additionalOther) > 0 && (
+            <div className="space-y-1.5 col-span-2 md:col-span-6">
+              <label className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 block">
+                Specify the other expenses: <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                placeholder="E.g., Weighing fees, packaging materials..."
+                value={additionalOtherDescription}
+                onChange={(e) => setAdditionalOtherDescription(e.target.value)}
+                className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-amber-500"
+                required
+              />
+            </div>
+          )}
         </div>
 
         <div className="flex justify-between items-center pt-2 border-t border-amber-200/60 dark:border-amber-900/30 text-xs font-bold text-amber-950 dark:text-amber-300">
