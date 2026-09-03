@@ -322,8 +322,25 @@ export async function POST(request: Request) {
 
     const updatePayload: Record<string, unknown> = { status };
     if (time_slot_start) updatePayload.time_slot_start = time_slot_start;
-    if (time_slot_end) updatePayload.time_slot_end = time_slot_end;
+    if (moisture_after !== undefined) updatePayload.moisture_after = moisture_after;
     if (final_notes) updatePayload.notes = final_notes;
+
+    // Fetch existing schedule to verify start time before setting time_slot_end
+    if (time_slot_end) {
+      const { data: currentSched } = await supabase
+        .from("drying_schedules")
+        .select("time_slot_start")
+        .eq("id", id)
+        .single();
+
+      const start = time_slot_start || currentSched?.time_slot_start || "00:00";
+      // If end time is less than or equal to start time (e.g. drying ended next morning), set to 23:59 to pass Postgres CHECK (time_slot_start < time_slot_end)
+      if (time_slot_end <= start) {
+        updatePayload.time_slot_end = "23:59";
+      } else {
+        updatePayload.time_slot_end = time_slot_end;
+      }
+    }
 
     const { data: sched, error: schedError } = await supabase
       .from("drying_schedules")

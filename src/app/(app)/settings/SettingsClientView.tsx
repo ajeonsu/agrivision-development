@@ -206,10 +206,10 @@ export function SettingsClientView({ initialProfile, email, userId }: SettingsCl
           {/* Font Customization */}
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block">
-              Laptop Font Sizing (Laki ng Letra sa Laptop)
+              Font Size Preference (Laki ng Letra para sa Lahat ng Device)
             </label>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-              *Note: Mobile screens are locked to Large size automatically for high legibility on the field.
+              Select your preferred text size. This setting automatically applies across all pages on mobile, tablet, and laptop devices.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <button

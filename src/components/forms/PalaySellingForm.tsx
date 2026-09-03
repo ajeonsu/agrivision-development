@@ -32,8 +32,11 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
   const [sellingUnitPrice, setSellingUnitPrice] = useState<string>("");
   const [season, setSeason] = useState("2026 Wet Season");
 
+  // Move ng tao Labor Cost States for Selling (Imitating PalayBuyingForm)
+  const [ratePerMove, setRatePerMove] = useState<string>("5"); // Default ₱5 per move
+  const [noOfLaborers, setNoOfLaborers] = useState<string>("0");
+
   // Operational Expenses State (Additional expenses at time of selling)
-  const [additionalLabor, setAdditionalLabor] = useState<string>("");
   const [additionalFood, setAdditionalFood] = useState<string>("");
   const [additionalTrucking, setAdditionalTrucking] = useState<string>("");
   const [additionalDiesel, setAdditionalDiesel] = useState<string>("");
@@ -55,6 +58,9 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
   const [isFetchingDrying, setIsFetchingDrying] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
+  // Move ng tao labor cost calculation (Rate * Laborers * Aggregated Bags)
+  const moveCost = (Number(ratePerMove) || 0) * (Number(noOfLaborers) || 0) * aggregatedBags;
+
   // Toggle record selection
   const handleToggleRecord = (id: string) => {
     setSelectedRecordIds((prev) =>
@@ -66,30 +72,72 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
   useEffect(() => {
     const fetchAllDryingData = async () => {
       if (initialBuyingRecords.length === 0) return;
-      const ids = initialBuyingRecords.map((r) => r.id);
       setIsFetchingDrying(true);
       try {
-        const { data: dryingTxs, error } = await supabase
-          .from("transactions")
-          .select("buying_id, drying_cost, bags")
-          .eq("transaction_type", "drying")
-          .in("buying_id", ids);
+        const [txsRes, schedsRes] = await Promise.all([
+          supabase
+            .from("transactions")
+            .select("buying_id, batch_id, drying_cost, bags, notes")
+            .eq("transaction_type", "drying"),
+          supabase
+            .from("drying_schedules")
+            .select("batch_id, notes, moisture_after, drying_method, status"),
+        ]);
 
-        if (error) throw error;
+        const dryingTxs = txsRes.data || [];
+        const allSchedules = schedsRes.data || [];
 
         const costMap: Record<string, number> = {};
         const bagsMap: Record<string, number> = {};
-        ids.forEach((id) => {
-          costMap[id] = 0;
-          bagsMap[id] = 0;
-        });
 
-        dryingTxs?.forEach((tx) => {
-          if (tx.buying_id) {
-            costMap[tx.buying_id] = (costMap[tx.buying_id] || 0) + Number(tx.drying_cost || 0);
-            if (tx.bags) {
-              bagsMap[tx.buying_id] = Number(tx.bags);
+        initialBuyingRecords.forEach((rec) => {
+          costMap[rec.id] = 0;
+          bagsMap[rec.id] = 0;
+
+          // Extract batch ID robustly whether palay_batches is array or object
+          const batchId = rec.batch_id || (Array.isArray(rec.palay_batches) ? rec.palay_batches[0]?.id : rec.palay_batches?.id);
+          const batchStatus = Array.isArray(rec.palay_batches) ? rec.palay_batches[0]?.status : rec.palay_batches?.status;
+
+          // 1. Match from drying transactions table (by buying_id OR batch_id)
+          const tx = dryingTxs.find(
+            (t) =>
+              (t.buying_id && t.buying_id === rec.id) ||
+              (t.batch_id && batchId && t.batch_id === batchId)
+          );
+
+          if (tx) {
+            costMap[rec.id] = Number(tx.drying_cost || 0);
+            if (tx.bags) bagsMap[rec.id] = Number(tx.bags);
+          }
+
+          // 2. Match from drying schedules table for bags_after and calculated internal cost
+          if (batchId) {
+            const sched = allSchedules.find((s) => s.batch_id === batchId);
+            if (sched) {
+              try {
+                const parsed = typeof sched.notes === "string" ? JSON.parse(sched.notes) : sched.notes;
+                if (parsed?.bags_after && (!bagsMap[rec.id] || bagsMap[rec.id] === 0)) {
+                  bagsMap[rec.id] = Number(parsed.bags_after);
+                }
+                if (parsed?.drying_expense_calculated && (!costMap[rec.id] || costMap[rec.id] === 0)) {
+                  costMap[rec.id] = Number(parsed.drying_expense_calculated);
+                }
+              } catch { /* ignore */ }
+
+              // If costMap is still 0, compute standard rate based on drying method
+              if (costMap[rec.id] === 0) {
+                const finalBagsCount = bagsMap[rec.id] > 0 ? bagsMap[rec.id] : Number(rec.bags || 0);
+                const isSolar = sched.drying_method === "solar";
+                costMap[rec.id] = isSolar ? 15 * finalBagsCount : 2 * finalBagsCount;
+              }
             }
+          }
+
+          // 3. Fallback: If batch status is 'storage' (DRIED STOCK) or 'drying' and costMap is still 0, compute standard rate
+          if ((batchStatus === "storage" || batchStatus === "drying") && costMap[rec.id] === 0) {
+            const finalBagsCount = bagsMap[rec.id] > 0 ? bagsMap[rec.id] : Number(rec.bags || 0);
+            // Default ₱2.00 per bag mechanical drying cost rate for dried stock
+            costMap[rec.id] = 2 * finalBagsCount;
           }
         });
 
@@ -157,7 +205,7 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
   const grossSellingAmount = finalWeight * unitPrice;
 
   const additionalExpensesSum =
-    (Number(additionalLabor) || 0) +
+    moveCost +
     (Number(additionalFood) || 0) +
     (Number(additionalTrucking) || 0) +
     (Number(additionalDiesel) || 0) +
@@ -245,7 +293,9 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
           allocated_selling_expenses: allocatedAdditionalExpense,
           procurement_expenses_breakdown: procDetails,
           selling_expenses_breakdown: {
-            labor: (Number(additionalLabor) || 0) * weightRatio,
+            rate_per_move: Number(ratePerMove) || 5,
+            no_of_laborers: Number(noOfLaborers) || 0,
+            labor_expense: moveCost * weightRatio,
             food: (Number(additionalFood) || 0) * weightRatio,
             trucking: (Number(additionalTrucking) || 0) * weightRatio,
             diesel: (Number(additionalDiesel) || 0) * weightRatio,
@@ -299,8 +349,8 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
       setSelectedRecordIds([]);
       setBuyerName("");
       setTruckPlate("");
-      setSellingUnitPrice("");
-      setAdditionalLabor("");
+      setRatePerMove("5");
+      setNoOfLaborers("0");
       setAdditionalFood("");
       setAdditionalTrucking("");
       setAdditionalDiesel("");
@@ -387,11 +437,17 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {rec.variety} · {batchDryingBags[rec.id] && batchDryingBags[rec.id] > 0 ? `${batchDryingBags[rec.id]} dried bags` : `${rec.bags} bags`} · {rec.weight_kg?.toLocaleString()} kg
+                      {rec.variety} · {batchDryingBags[rec.id] && batchDryingBags[rec.id] > 0 ? (
+                        <strong className="text-emerald-700 dark:text-emerald-300 font-bold">
+                          {batchDryingBags[rec.id]} dried bags (orig: {rec.bags})
+                        </strong>
+                      ) : (
+                        `${rec.bags} bags`
+                      )} · {rec.weight_kg?.toLocaleString()} kg
                     </p>
-                    <div className="flex justify-between items-center mt-2 border-t border-slate-100 dark:border-slate-800/60 pt-1 text-xs">
-                      <span className="font-semibold text-slate-600 dark:text-slate-400">Cost: ₱{totalAmount.toLocaleString()}</span>
-                      <span className="font-bold text-[#009A44] dark:text-emerald-400">Plate: {rec.truck_plate || "N/A"}</span>
+                    <div className="flex justify-between items-center mt-2 border-t border-slate-100 dark:border-slate-800/60 pt-1 text-xs font-semibold">
+                      <span className="text-slate-600 dark:text-slate-400">Buying Cost: ₱{totalAmount.toLocaleString()}</span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-bold">Drying Cost: ₱{(batchDryingCosts[rec.id] || 0).toLocaleString()}</span>
                     </div>
                   </div>
                 </div>
@@ -491,12 +547,61 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
         </div>
       </div>
 
-      {/* 3. ADDITIONAL SELLING EXPENSES */}
+      {/* MOVE NG TAO (LABOR CALCULATION FOR SELLING) */}
       <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 dark:border-amber-900/40 dark:bg-amber-950/20 p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Calculator className="h-4 w-4 text-amber-700 dark:text-amber-400" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-            ADDITIONAL SELLING EXPENSES (GUSTO NG BENTA)
+            MOVE NG TAO (LABOR CALCULATION)
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              RATE PER MOVE (₱)
+            </label>
+            <input
+              type="number"
+              min="4"
+              max="6"
+              value={ratePerMove}
+              onChange={(e) => setRatePerMove(e.target.value)}
+              placeholder="5"
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              NUMBER OF LABORERS
+            </label>
+            <input
+              type="number"
+              value={noOfLaborers}
+              onChange={(e) => setNoOfLaborers(e.target.value)}
+              placeholder="0"
+              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
+              AUTO-CALCULATED LABOR COST (₱)
+            </label>
+            <div className="w-full h-10 px-3 flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/50 dark:bg-slate-800/50 text-slate-900 dark:text-slate-300 font-bold text-sm">
+              <span>₱{moveCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              <span className="text-[10px] font-normal text-slate-500">
+                ({aggregatedBags} dried bags × ₱{ratePerMove || 5} × {noOfLaborers || 0} laborers)
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. ADDITIONAL SELLING EXPENSES */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/20 p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Calculator className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            SELLING OPERATIONAL EXPENSES (GASTOS SA BENTA)
           </h3>
         </div>
 
@@ -505,13 +610,9 @@ export function PalaySellingForm({ initialBuyingRecords = [], prefillProcurement
             <label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
               LABOR / MOVE (₱)
             </label>
-            <input
-              type="number"
-              placeholder="₱0.00"
-              value={additionalLabor}
-              onChange={(e) => setAdditionalLabor(e.target.value)}
-              className="w-full h-10 px-3 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-            />
+            <div className="w-full h-10 px-3 flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-bold text-sm select-none">
+              ₱{moveCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </div>
           </div>
 
           <div className="space-y-1.5">

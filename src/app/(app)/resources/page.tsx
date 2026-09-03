@@ -61,7 +61,7 @@ export default async function ResourcesPage({
       <PageTitle
         title="Resources & Costs"
         description="Manage machines, workers, and vehicles — and track operational expenses."
-        reportModule="workers"
+        reportModule="operational_costs"
       />
       <ResourcesCostsView
         items={items}

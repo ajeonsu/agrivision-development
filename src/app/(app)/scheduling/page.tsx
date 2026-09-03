@@ -1,4 +1,4 @@
-import { SchedulingView } from "@/components/scheduling/SchedulingView";
+﻿import { SchedulingView } from "@/components/scheduling/SchedulingView";
 import { DryerMonitoringView } from "@/components/drying/DryerMonitoringView";
 import { buildScheduleRows } from "@/lib/scheduling/normalize";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +61,7 @@ export default async function SchedulingPage() {
       : ["Labor Team A (4 pax)", "Labor Team B (3 pax)"];
 
   return (
-    <div className="space-y-10">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-10">
       {/* DRYER MONITORING WIDGET */}
       <DryerMonitoringView />
 

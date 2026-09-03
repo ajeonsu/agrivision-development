@@ -309,11 +309,6 @@ export function ResourcesCostsView({
          ═══════════════════════════════════════════════════════════ */}
       {activeTab === "costs" && (
         <div className="space-y-6">
-          {/* Report toolbar */}
-          <div className="flex justify-end">
-            <ReportToolbar module="operational_costs" />
-          </div>
-
           {/* Summary KPI cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[

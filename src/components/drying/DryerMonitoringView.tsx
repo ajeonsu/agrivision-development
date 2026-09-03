@@ -62,6 +62,25 @@ const getBagsFromSched = (sched: any): number => {
   return match ? parseInt(match[1], 10) : 0;
 };
 
+/* ─── Helper: get initial MC from schedule / procurement / notes ─── */
+const getInitialMCFromSched = (sched: any): string | number => {
+  if (sched?.moisture_before != null && sched?.moisture_before !== 0) return sched.moisture_before;
+  
+  const proc = Array.isArray(sched?.palay_batches?.procurement)
+    ? sched.palay_batches.procurement[0]
+    : sched?.palay_batches?.procurement;
+  if (proc?.moisture_percent != null) return proc.moisture_percent;
+
+  try {
+    const n = JSON.parse(sched?.notes || "{}");
+    if (n.initial_mc != null) return n.initial_mc;
+    if (n.mc_before != null) return n.mc_before;
+    if (n.moisture_before != null) return n.moisture_before;
+  } catch { /* ignore */ }
+
+  return "—";
+};
+
 /* ─── Helper: match slot name to a schedule ───────────────── */
 const slotMatchesSched = (slotName: string, schedUnit: string): boolean => {
   const a = slotName.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -358,6 +377,16 @@ export function DryerMonitoringView({ scheduleId }: DryerMonitoringViewProps) {
 
       // 2. Also insert a drying transaction record
       const isSolar = finishingSched.drying_method === "solar";
+      const calculatedDryingCost = isSolar ? 15 * finalBags : 2 * finalBags;
+      const initialMcNum = typeof getInitialMCFromSched(finishingSched) === "number" 
+        ? (getInitialMCFromSched(finishingSched) as number) 
+        : (finishingSched.moisture_before ?? null);
+      
+      const procRecord = Array.isArray(finishingSched.palay_batches?.procurement)
+        ? finishingSched.palay_batches?.procurement[0]
+        : finishingSched.palay_batches?.procurement;
+      const buyingId = procRecord?.id ?? null;
+
       await fetch("/api/drying", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -365,12 +394,14 @@ export function DryerMonitoringView({ scheduleId }: DryerMonitoringViewProps) {
           kind: "transaction",
           payload: {
             batch_id: finishingSched.batch_id ?? null,
+            buying_id: buyingId,
             transaction_type: "drying",
             drying_method: finishingSched.drying_method ?? (isSolar ? "solar" : "mechanical"),
             bags: finalBags,
             weight_kg: finalBags * 53,
-            moisture_before: finishingSched.moisture_before ?? null,
+            moisture_before: initialMcNum,
             moisture_after: finalMC,
+            drying_cost: calculatedDryingCost,
             transaction_date: new Date().toISOString().split("T")[0],
             notes: updatedNotes,
           },
@@ -586,7 +617,7 @@ export function DryerMonitoringView({ scheduleId }: DryerMonitoringViewProps) {
                       <div className="flex justify-between">
                         <span className="text-slate-500">Initial MC:</span>
                         <span className="font-bold text-slate-900 dark:text-white">
-                          {activeSched.moisture_before ?? "—"}% MC
+                          {getInitialMCFromSched(activeSched)}% MC
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -937,7 +968,7 @@ export function DryerMonitoringView({ scheduleId }: DryerMonitoringViewProps) {
               </div>
               <div>
                 <span className="block text-slate-400 text-[10px] uppercase mb-0.5">MC Before</span>
-                <span className="font-bold text-slate-900 dark:text-white">{finishingSched.moisture_before ?? "—"}%</span>
+                <span className="font-bold text-slate-900 dark:text-white">{getInitialMCFromSched(finishingSched)}%</span>
               </div>
               <div>
                 <span className="block text-slate-400 text-[10px] uppercase mb-0.5">Started At</span>

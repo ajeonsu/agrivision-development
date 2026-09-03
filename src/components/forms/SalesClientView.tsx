@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useState, useMemo } from "react";
-import { Tag, TrendingUp, TrendingDown, Search, ChevronLeft, ChevronRight, ClipboardList } from "lucide-react";
+import { Tag, TrendingUp, TrendingDown, Search, ChevronLeft, ChevronRight, ClipboardList, Edit, X, Save, Loader2 } from "lucide-react";
 import { PalaySellingForm } from "@/components/forms/PalaySellingForm";
+import { useToast } from "@/components/ui/Toast";
 import type { Procurement } from "@/types/database";
 
 type SaleRow = {
@@ -23,9 +24,11 @@ const PAGE_SIZE = 10;
 function SalesTable({
   rows,
   isOwner,
+  onEdit,
 }: {
   rows: SaleRow[];
   isOwner: boolean;
+  onEdit: (row: SaleRow) => void;
 }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -58,7 +61,7 @@ function SalesTable({
       </div>
 
       <div className="w-full overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
-        <table className="w-full min-w-[900px] text-left text-xs">
+        <table className="w-full min-w-[920px] text-left text-xs">
           <thead className="bg-slate-50/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase tracking-wider font-bold border-b border-slate-100 dark:border-slate-800">
             <tr>
               <th className="px-4 py-3">TRUCK PLATE</th>
@@ -69,7 +72,7 @@ function SalesTable({
               <th className="px-4 py-3 text-right">PRICE/KG</th>
               <th className="px-4 py-3 text-right font-extrabold text-[#009A44] dark:text-emerald-400">GROSS BENTA</th>
               <th className="px-4 py-3 text-center font-bold">NET RESULT</th>
-              {isOwner && <th className="px-4 py-3 text-center">ACTION</th>}
+              {isOwner && <th className="px-4 py-3 text-center min-w-[90px]">ACTION</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
@@ -120,10 +123,10 @@ function SalesTable({
                       {weightKg != null ? weightKg.toLocaleString() : "—"}
                     </td>
                     <td className="px-4 py-3.5 text-right font-medium text-slate-800 dark:text-slate-200">
-                      &#8369;{pricePerKg.toFixed(2)}
+                      ₱{pricePerKg.toFixed(2)}
                     </td>
                     <td className="px-4 py-3.5 text-right font-extrabold text-[#009A44] dark:text-emerald-400">
-                      &#8369;{grossAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      ₱{grossAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                     </td>
                     <td className="px-4 py-3.5 text-center">
                       {netProfit != null ? (
@@ -135,9 +138,9 @@ function SalesTable({
                           }`}
                         >
                           {isProfit ? (
-                            <><TrendingUp className="h-3 w-3" />KUMITA (+&#8369;{Math.abs(netProfit).toLocaleString(undefined, { maximumFractionDigits: 0 })})</>
+                            <><TrendingUp className="h-3 w-3" />KUMITA (+₱{Math.abs(netProfit).toLocaleString(undefined, { maximumFractionDigits: 0 })})</>
                           ) : (
-                            <><TrendingDown className="h-3 w-3" />LUGI (-&#8369;{Math.abs(netProfit).toLocaleString(undefined, { maximumFractionDigits: 0 })})</>
+                            <><TrendingDown className="h-3 w-3" />LUGI (-₱{Math.abs(netProfit).toLocaleString(undefined, { maximumFractionDigits: 0 })})</>
                           )}
                         </span>
                       ) : (
@@ -150,9 +153,10 @@ function SalesTable({
                       <td className="px-4 py-3.5 text-center">
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase transition-all"
+                          onClick={() => onEdit(row)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase transition-all shadow-xs cursor-pointer"
                         >
-                          &#9998; Edit
+                          <Edit className="h-3 w-3" /> Edit
                         </button>
                       </td>
                     )}
@@ -220,9 +224,78 @@ export function SalesClientView({
   isOwner: boolean;
   defaultTab?: "form" | "transactions";
 }) {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<"form" | "transactions">(
     prefillProcurementId ? "form" : defaultTab
   );
+
+  // Edit Sale & Confirmation states
+  const [confirmingSale, setConfirmingSale] = useState<SaleRow | null>(null);
+  const [editingSale, setEditingSale] = useState<SaleRow | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const [editBuyerName, setEditBuyerName] = useState("");
+  const [editTruckPlate, setEditTruckPlate] = useState("");
+  const [editWeightKg, setEditWeightKg] = useState("");
+  const [editUnitPrice, setEditUnitPrice] = useState("");
+  const [editDate, setEditDate] = useState("");
+
+  const handleOpenEdit = (row: SaleRow) => {
+    // First trigger confirmation modal
+    setConfirmingSale(row);
+  };
+
+  const handleProceedToEdit = () => {
+    if (!confirmingSale) return;
+    const row = confirmingSale;
+    setConfirmingSale(null);
+    setEditingSale(row);
+    setEditBuyerName(row.buyer_name || "");
+    setEditTruckPlate(row.truck_plate || "");
+    setEditWeightKg(row.weight_kg ? String(row.weight_kg) : "");
+    setEditUnitPrice(row.unit_price ? String(row.unit_price) : "");
+    setEditDate(row.transaction_date ? String(row.transaction_date).slice(0, 10) : "");
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSale) return;
+    if (!editBuyerName.trim() || !editWeightKg || !editUnitPrice) {
+      toast.error("Please fill in Buyer Name, Weight, and Unit Price.");
+      return;
+    }
+
+    setIsUpdating(true);
+    try {
+      const payload = {
+        id: editingSale.id,
+        buyer_name: editBuyerName.trim(),
+        truck_plate: editTruckPlate.trim() || null,
+        weight_kg: Number(editWeightKg),
+        unit_price: Number(editUnitPrice),
+        transaction_date: editDate || undefined,
+      };
+
+      const res = await fetch("/api/sales", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update sales record.");
+      }
+
+      toast.success("Palay sale record updated successfully!");
+      setEditingSale(null);
+      window.location.reload();
+    } catch (err: any) {
+      toast.error(err.message || "Update failed.");
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   const TABS = [
     { id: "form" as const, label: "Selling Form", Icon: Tag },
@@ -288,7 +361,162 @@ export function SalesClientView({
               {salesList.length} Record(s)
             </span>
           </div>
-          <SalesTable rows={salesList} isOwner={isOwner} />
+          <SalesTable rows={salesList} isOwner={isOwner} onEdit={handleOpenEdit} />
+        </div>
+      )}
+
+      {/* CONFIRMATION MODAL BEFORE EDITING */}
+      {confirmingSale && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 p-6 shadow-2xl space-y-5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 mx-auto">
+              <Edit className="h-6 w-6" />
+            </div>
+            <div className="text-center space-y-2">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Confirm Edit Record (Palay Selling)
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                You are requesting to edit the sales transaction record for buyer <strong className="text-slate-900 dark:text-white uppercase">{confirmingSale.buyer_name || "Unknown"}</strong>.
+              </p>
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 p-3 text-left border border-amber-200/80 dark:border-amber-900/40 text-[11px] text-amber-900 dark:text-amber-300 space-y-1.5">
+                <p className="font-bold uppercase tracking-wider text-[10px]">Notice & Function of Edit:</p>
+                <ul className="list-disc pl-4 space-y-1 leading-relaxed">
+                  <li>This feature allows authorized owners/admins to adjust customer names, outbound truck plates, sold weight (kg), or unit prices.</li>
+                  <li><strong>Impact:</strong> Modifying weight or selling price per kg will recalculate gross sales revenue, net profit tallies, and directly affect overall financial reports.</li>
+                </ul>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmingSale(null)}
+                className="flex-1 h-10 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleProceedToEdit}
+                className="flex-1 h-10 rounded-xl bg-[#009A44] hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+              >
+                Proceed to Edit &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT PALAY SELLING MODAL */}
+      {editingSale && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-5 my-8">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Edit className="h-5 w-5 text-[#009A44] dark:text-emerald-400" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Edit Palay Selling Record
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingSale(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              <div>
+                <label className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300 block mb-1">
+                  Buyer Name / Customer *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editBuyerName}
+                  onChange={(e) => setEditBuyerName(e.target.value)}
+                  className="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white uppercase font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300 block mb-1">
+                    Truck Plate
+                  </label>
+                  <input
+                    type="text"
+                    value={editTruckPlate}
+                    onChange={(e) => setEditTruckPlate(e.target.value)}
+                    className="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300 block mb-1">
+                    Date Sold
+                  </label>
+                  <input
+                    type="date"
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300 block mb-1">
+                    Total Weight (KG) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={editWeightKg}
+                    onChange={(e) => setEditWeightKg(e.target.value)}
+                    className="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300 block mb-1">
+                    Selling Price/KG (₱) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={editUnitPrice}
+                    onChange={(e) => setEditUnitPrice(e.target.value)}
+                    className="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setEditingSale(null)}
+                  className="flex-1 h-10 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdating}
+                  className="flex-1 h-10 rounded-xl bg-[#009A44] hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                >
+                  {isUpdating ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-4 w-4" /> Save Changes
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

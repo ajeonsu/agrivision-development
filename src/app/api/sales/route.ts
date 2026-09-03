@@ -102,3 +102,49 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ data }, { status: 201 });
 }
+
+export async function PATCH(request: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  if (!canManageRecords(profile?.role as UserRole)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const body = await request.json();
+  const { id, buyer_name, truck_plate, weight_kg, unit_price, transaction_date, notes } = body;
+
+  if (!id) {
+    return NextResponse.json({ error: "Transaction ID is required" }, { status: 400 });
+  }
+
+  const updateData: Record<string, any> = {};
+  if (buyer_name) updateData.buyer_name = buyer_name.trim();
+  if (truck_plate !== undefined) updateData.truck_plate = truck_plate ? truck_plate.trim().toUpperCase() : null;
+  if (weight_kg !== undefined) updateData.weight_kg = Number(weight_kg);
+  if (unit_price !== undefined) updateData.unit_price = Number(unit_price);
+  if (transaction_date) updateData.transaction_date = transaction_date;
+  if (notes !== undefined) updateData.notes = typeof notes === "object" ? JSON.stringify(notes) : notes;
+
+  if (updateData.weight_kg && updateData.unit_price) {
+    updateData.sale_amount = updateData.weight_kg * updateData.unit_price;
+  }
+
+  const { data, error } = await supabase
+    .from("transactions")
+    .update(updateData)
+    .eq("id", id)
+    .select("*")
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ data });
+}

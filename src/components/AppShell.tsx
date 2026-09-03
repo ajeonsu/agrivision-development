@@ -16,24 +16,29 @@ import {
 } from "lucide-react";
 import type { UserRole } from "@/types/database";
 
-// ── Mobile bottom nav tabs (5 most-used items) ────────────────
+// ── Mobile bottom nav tabs (4 core items + More) ──────────────
 const mobileNav: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
   { href: "/procurement", label: "Buying", icon: ShoppingBag },
   { href: "/sales", label: "Selling", icon: Tag },
   { href: "/drying", label: "Drying", icon: CalendarDays },
-  { href: "/resources", label: "Resources", icon: Wrench },
 ];
 
-function MobileBottomNav({ pathname }: { pathname: string }) {
+function MobileBottomNav({
+  pathname,
+  onMoreClick,
+}: {
+  pathname: string;
+  onMoreClick: () => void;
+}) {
   return (
     <nav
       className="fixed bottom-0 inset-x-0 z-40 md:hidden"
       style={{
-        background: "rgba(10, 22, 40, 0.97)",
+        background: "rgba(7, 14, 24, 0.97)",
         borderTop: "1px solid rgba(255,255,255,0.07)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
+        backdropFilter: "blur(14px)",
+        WebkitBackdropFilter: "blur(14px)",
       }}
     >
       <div className="flex h-16 items-stretch">
@@ -44,25 +49,31 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
               key={href}
               href={href}
               prefetch
-              className={`flex flex-1 flex-col items-center justify-center gap-0.5 px-1 transition-colors ${active ? "text-emerald-400" : "text-slate-500 hover:text-slate-300"
-                }`}
+              className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
+                active ? "text-emerald-400" : "text-slate-500 hover:text-slate-300"
+              }`}
             >
-              <Icon
-                className={`h-5 w-5 transition-transform ${active ? "scale-110" : ""
-                  }`}
-              />
+              {active && (
+                <span className="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-emerald-400" />
+              )}
+              <Icon className={`h-5 w-5 transition-transform ${active ? "scale-110" : ""}`} />
               <span
-                className={`text-[9px] font-semibold uppercase tracking-wide ${active ? "text-emerald-400" : "text-slate-600"
-                  }`}
+                className={`text-[9px] font-semibold uppercase tracking-wide ${active ? "text-emerald-400" : "text-slate-500"}`}
               >
                 {label}
               </span>
-              {active && (
-                <span className="absolute top-0 h-0.5 w-6 rounded-full bg-emerald-400" />
-              )}
             </Link>
           );
         })}
+        {/* More — opens sidebar drawer */}
+        <button
+          type="button"
+          onClick={onMoreClick}
+          className="relative flex flex-1 flex-col items-center justify-center gap-0.5 px-1 text-slate-500 hover:text-slate-300 transition-colors"
+        >
+          <Wrench className="h-5 w-5" />
+          <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">More</span>
+        </button>
       </div>
     </nav>
   );
@@ -152,7 +163,7 @@ export function AppShell({
       </div>
 
       {/* ── Mobile bottom navigation bar ── */}
-      <MobileBottomNav pathname={pathname} />
+      <MobileBottomNav pathname={pathname} onMoreClick={() => setSidebarOpen(true)} />
     </div>
   );
 }

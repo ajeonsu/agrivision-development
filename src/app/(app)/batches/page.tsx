@@ -1,4 +1,4 @@
-import { PageTitle } from "@/components/PageTitle";
+﻿import { PageTitle } from "@/components/PageTitle";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/auth/session";
 import { canManageRecords } from "@/lib/auth/roles";
@@ -6,7 +6,7 @@ import { createBatch, updateBatchStatus } from "@/lib/actions/records";
 import { BatchPipeline } from "@/components/batches/BatchPipeline";
 import { BatchCard } from "@/components/batches/BatchCard";
 import { enrichBatches } from "@/lib/batches/enrich";
-import { cardClass, buttonPrimary, inputClass, labelClass } from "@/components/ui/classes";
+import { buttonPrimary, labelClass } from "@/components/ui/classes";
 
 const STATUS_OPTIONS = [
   { value: "procurement", label: "Received" },
@@ -45,7 +45,7 @@ export default async function BatchesPage() {
   const canEdit = session && canManageRecords(session.profile.role);
 
   return (
-    <div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageTitle
         title="Batch Tracking"
         description="Monitor palay batches from procurement through drying, storage, and selling."
@@ -70,7 +70,7 @@ export default async function BatchesPage() {
                     id={`status-${batch.id}`}
                     name="status"
                     defaultValue={batch.status}
-                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2 py-1.5 text-xs"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white px-2 py-1.5 text-xs"
                   >
                     {STATUS_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>
@@ -78,7 +78,7 @@ export default async function BatchesPage() {
                       </option>
                     ))}
                   </select>
-                  <button type="submit" className="text-xs font-semibold text-green-700 hover:underline">
+                  <button type="submit" className="text-xs font-semibold text-[#009A44] dark:text-emerald-400 hover:underline">
                     Update
                   </button>
                 </form>
@@ -89,26 +89,26 @@ export default async function BatchesPage() {
       </div>
 
       {enriched.length === 0 ? (
-        <p className="mt-6 text-center text-sm text-slate-500">No batches yet.</p>
+        <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">No batches recorded yet.</p>
       ) : null}
 
       {canEdit ? (
-        <details className={`${cardClass} mt-8`}>
-          <summary className="cursor-pointer text-sm font-semibold text-slate-800">
+        <details className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-6 mt-8">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-800 dark:text-slate-200">
             Create new batch
           </summary>
           <form action={createBatch} className="mt-4 grid gap-4 md:grid-cols-4">
             <div>
               <label className={labelClass}>Batch code</label>
-              <input name="batch_code" required className={inputClass} placeholder="B-001" />
+              <input name="batch_code" required className="w-full h-10 px-3 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white" placeholder="B-001" />
             </div>
             <div>
               <label className={labelClass}>Season</label>
-              <input name="season" className={inputClass} />
+              <input name="season" className="w-full h-10 px-3 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white" />
             </div>
             <div>
               <label className={labelClass}>Variety</label>
-              <input name="variety" className={inputClass} />
+              <input name="variety" className="w-full h-10 px-3 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white" />
             </div>
             <div className="flex items-end">
               <button type="submit" className={`${buttonPrimary} w-full`}>

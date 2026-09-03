@@ -1,4 +1,4 @@
-import { PageTitle } from "@/components/PageTitle";
+﻿import { PageTitle } from "@/components/PageTitle";
 import { IntelligenceView } from "@/components/intelligence/IntelligenceView";
 import { createClient } from "@/lib/supabase/server";
 import { getIntelligenceData } from "@/lib/intelligence/engine";
@@ -12,10 +12,10 @@ export default async function IntelligencePage() {
   ]);
 
   return (
-    <div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageTitle
         title="Intelligence Hub"
-        description="Decision support, smart alerts, batch health scoring, profit simulation, and farm-to-sale traceability — unique to AgriVision."
+        description="Decision support, smart alerts, batch health scoring, profit simulation, and farm-to-sale traceability."
       />
       <IntelligenceView data={data} passports={passports} />
     </div>

@@ -437,7 +437,10 @@ export function PalayBuyingForm() {
                 AUTO-CALCULATED LABOR COST (₱)
               </label>
               <div className="w-full h-10 px-3 flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/50 dark:bg-slate-800/50 text-slate-900 dark:text-slate-300 font-bold text-sm">
-                ₱{moveCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                <span>₱{moveCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                <span className="text-[10px] font-normal text-slate-500">
+                  ({bagsCount} bags × ₱{ratePerMove || 5} × {noOfLaborers || 0} laborers)
+                </span>
               </div>
             </div>
           </div>
